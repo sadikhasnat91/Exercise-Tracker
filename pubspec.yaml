@@ -39,12 +39,15 @@ dependencies:
   intl: ^0.18.1
   flutter_native_splash:
   image_picker:
-  flutter_lints:
   firebase_core:
   cloud_firestore:
   firebase_auth: ^6.1.3
   flutter_local_notifications: ^18.0.0
   timezone: ^0.10.0
+  get: ^4.7.3
+  supabase_flutter: ^2.18.3
+  http: ^1.6.0
+  uuid: ^4.6.0
 
 
 dev_dependencies:
