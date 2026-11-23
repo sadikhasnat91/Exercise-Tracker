@@ -43,13 +43,16 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
-      decoration: const BoxDecoration(
-        color: AppColors.cardSolid,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 680),
+        height: MediaQuery.of(context).size.height * 0.85,
+        decoration: const BoxDecoration(
+          color: AppColors.cardSolid,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
         children: [
           // Drag handle
           Container(
@@ -227,7 +230,8 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      subtitle: Row(
+                      subtitle: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             ex.targetMuscle,
@@ -241,6 +245,7 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
                           Text(
                             ex.equipment,
                             style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -257,8 +262,9 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   Color _getMuscleColor(String muscle) {
     switch (muscle.toLowerCase()) {
@@ -302,12 +308,15 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
       Dialog(
         backgroundColor: AppColors.cardSolid,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               const Text(
                 'Create Custom Exercise',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
@@ -387,6 +396,8 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
           ),
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 }

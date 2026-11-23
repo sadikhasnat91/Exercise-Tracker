@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/controllers/unit_controller.dart';
 import '../../../data/models/workout_routine_model.dart';
 import '../../../data/models/exercise_model.dart';
+import '../../../core/widgets/exercise_anatomy_detail_sheet.dart';
 import '../controllers/workout_controller.dart';
 
 class DynamicExerciseBuilderSheet extends StatefulWidget {
@@ -56,6 +58,7 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
   late final WorkoutController controller = Get.isRegistered<WorkoutController>()
       ? Get.find<WorkoutController>()
       : Get.put(WorkoutController());
+  final UnitController unitController = UnitController.to;
 
   late final TextEditingController nameController;
   late final TextEditingController setsCountController;
@@ -260,45 +263,61 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
     final isEditing = widget.initialExercise != null;
     final mediaQuery = MediaQuery.of(context);
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: mediaQuery.size.height * 0.92,
-      ),
-      padding: EdgeInsets.only(bottom: mediaQuery.viewInsets.bottom),
-      decoration: const BoxDecoration(
-        color: AppColors.cardSolid,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: AppColors.cyan, width: 2)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: 680,
+          maxHeight: mediaQuery.size.height * 0.92,
+        ),
+        padding: EdgeInsets.only(bottom: mediaQuery.viewInsets.bottom),
+        decoration: const BoxDecoration(
+          color: AppColors.cardSolid,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: AppColors.cyan, width: 2)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
           // Drag handle & Header
           Padding(
             padding: const EdgeInsets.only(top: 12, left: 20, right: 16, bottom: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(10),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.accent.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.fitness_center_rounded, color: AppColors.cyan, size: 20),
                       ),
-                      child: const Icon(Icons.fitness_center_rounded, color: AppColors.cyan, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      isEditing ? 'Edit Planned Exercise' : 'Add Exercise to Plan',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          isEditing ? 'Edit Planned Exercise' : 'Add Exercise to Plan',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const UnitSelectorPill(),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
-                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
@@ -409,7 +428,42 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                     }).toList(),
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 10),
+
+                // 3D Muscle Anatomy Preview Button
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () {
+                    final currentName = nameController.text.trim().isNotEmpty ? nameController.text.trim() : selectedMuscle;
+                    ExerciseAnatomyDetailSheet.show(
+                      context,
+                      exerciseName: currentName,
+                      targetMuscle: selectedMuscle,
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF161926),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: const [
+                        Icon(Icons.view_in_ar_rounded, size: 16, color: AppColors.accent),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Inspect Targeted 3D Muscle Anatomy (Front & Back)',
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.accent),
+                          ),
+                        ),
+                        Icon(Icons.arrow_forward_ios_rounded, size: 12, color: AppColors.accent),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
 
                 // SETTINGS ROW: Number of Sets & Default Reps & Rest Time
                 Row(
@@ -418,7 +472,7 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                     Expanded(
                       flex: 4,
                       child: Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                         decoration: BoxDecoration(
                           color: AppColors.cardSolidLight,
                           borderRadius: BorderRadius.circular(12),
@@ -427,9 +481,12 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'NUMBER OF SETS',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.cyan),
+                            const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'NUMBER OF SETS',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.cyan),
+                              ),
                             ),
                             const SizedBox(height: 8),
                             Row(
@@ -442,13 +499,12 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                                     if (cur > 1) _updateSetCount(cur - 1);
                                   },
                                 ),
-                                SizedBox(
-                                  width: 44,
+                                Expanded(
                                   child: TextField(
                                     controller: setsCountController,
                                     keyboardType: TextInputType.number,
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                                     decoration: const InputDecoration(
                                       isDense: true,
                                       contentPadding: EdgeInsets.zero,
@@ -553,24 +609,38 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.layers_rounded, size: 18, color: AppColors.cyan),
-                        const SizedBox(width: 8),
-                        Text(
-                          'DYNAMIC SETS (${dynamicSets.length} GENERATED)',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary, letterSpacing: 0.5),
-                        ),
-                      ],
-                    ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        visualDensity: VisualDensity.compact,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const Icon(Icons.layers_rounded, size: 18, color: AppColors.cyan),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'DYNAMIC SETS (${dynamicSets.length} GENERATED)',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary, letterSpacing: 0.5),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
-                      onPressed: _addSingleSet,
-                      icon: const Icon(Icons.add_circle_outline_rounded, size: 16, color: AppColors.cyan),
-                      label: const Text('+ Add Set', style: TextStyle(color: AppColors.cyan, fontSize: 13, fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.cyan.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppColors.cyan.withValues(alpha: 0.4)),
+                      ),
+                      child: const Text(
+                        'AUTO-GENERATED',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.cyan,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -585,12 +655,33 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Row(
-                    children: const [
-                      SizedBox(width: 50, child: Text('SET', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted))),
-                      Expanded(child: Center(child: Text('WEIGHT (KG)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)))),
-                      SizedBox(width: 12),
-                      Expanded(child: Center(child: Text('TARGET REPS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)))),
-                      SizedBox(width: 36),
+                    children: [
+                      const SizedBox(
+                        width: 46,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text('SET', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+                        ),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Obx(() => Text('WEIGHT (${unitController.unitLabelUpper})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted))),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('TARGET REPS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 32),
                     ],
                   ),
                 ),
@@ -649,8 +740,9 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildStepperButton({required IconData icon, required VoidCallback onTap}) {
     return GestureDetector(
@@ -670,7 +762,7 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
   Widget _buildDynamicSetBox(int index, PlannedSetData set) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.cardSolidLight,
         borderRadius: BorderRadius.circular(12),
@@ -680,25 +772,28 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
         children: [
           // Set # Badge
           Container(
-            width: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            width: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: AppColors.accent.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
             ),
-            child: Text(
-              'SET ${set.setNumber}',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.accentLight),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'SET ${set.setNumber}',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.accentLight),
+              ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
 
-          // Weight Input Box (kg)
+          // Weight Input Box
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               decoration: BoxDecoration(
                 color: AppColors.cardSolid,
                 borderRadius: BorderRadius.circular(10),
@@ -709,21 +804,22 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                   GestureDetector(
                     onTap: () {
                       setState(() {
-                        if (set.targetWeight >= 2.5) {
-                          set.targetWeight -= 2.5;
-                        } else {
-                          set.targetWeight = 0;
-                        }
+                        final curDisplay = unitController.toDisplay(set.targetWeight);
+                        final newDisplay = (curDisplay - unitController.stepIncrement).clamp(0.0, 999.0);
+                        set.targetWeight = unitController.toStorageKg(newDisplay);
                       });
                     },
                     child: const Icon(Icons.remove, size: 14, color: AppColors.textMuted),
                   ),
                   Expanded(
                     child: TextFormField(
-                      key: ValueKey('weight_${set.setNumber}_${set.targetWeight}'),
-                      initialValue: set.targetWeight > 0
-                          ? set.targetWeight.toStringAsFixed(set.targetWeight.truncateToDouble() == set.targetWeight ? 0 : 1)
-                          : '0',
+                      key: ValueKey('dyn_weight_${index}_${unitController.currentUnit.value}'),
+                      initialValue: () {
+                        final dVal = unitController.toDisplay(set.targetWeight);
+                        return dVal > 0
+                            ? (dVal.truncateToDouble() == dVal ? dVal.toStringAsFixed(0) : dVal.toStringAsFixed(1))
+                            : '0';
+                      }(),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
@@ -735,7 +831,7 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                       onChanged: (val) {
                         final parsed = double.tryParse(val);
                         if (parsed != null && parsed >= 0) {
-                          set.targetWeight = parsed;
+                          set.targetWeight = unitController.toStorageKg(parsed);
                         }
                       },
                     ),
@@ -743,7 +839,9 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                   GestureDetector(
                     onTap: () {
                       setState(() {
-                        set.targetWeight += 2.5;
+                        final curDisplay = unitController.toDisplay(set.targetWeight);
+                        final newDisplay = curDisplay + unitController.stepIncrement;
+                        set.targetWeight = unitController.toStorageKg(newDisplay);
                       });
                     },
                     child: const Icon(Icons.add, size: 14, color: AppColors.cyan),
@@ -752,12 +850,12 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
 
           // Reps Input Box
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               decoration: BoxDecoration(
                 color: AppColors.cardSolid,
                 borderRadius: BorderRadius.circular(10),
@@ -775,7 +873,7 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                   ),
                   Expanded(
                     child: TextFormField(
-                      key: ValueKey('reps_${set.setNumber}_${set.targetReps}'),
+                      key: ValueKey('dyn_reps_$index'),
                       initialValue: set.targetReps.toString(),
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,

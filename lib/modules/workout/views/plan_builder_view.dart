@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/controllers/unit_controller.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../data/models/workout_routine_model.dart';
@@ -17,10 +19,10 @@ class PlanBuilderView extends StatefulWidget {
   State<PlanBuilderView> createState() => _PlanBuilderViewState();
 }
 
-class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProviderStateMixin {
-  late final WorkoutController controller = Get.isRegistered<WorkoutController>()
-      ? Get.find<WorkoutController>()
-      : Get.put(WorkoutController());
+class _PlanBuilderViewState extends State<PlanBuilderView> {
+  late WorkoutController controller;
+  late UnitController unitController;
+  Worker? _unitWorker;
   final _uuid = const Uuid();
 
   late final TextEditingController nameController;
@@ -32,13 +34,35 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
   @override
   void initState() {
     super.initState();
+    controller = Get.isRegistered<WorkoutController>()
+        ? Get.find<WorkoutController>()
+        : Get.put(WorkoutController());
+    unitController = Get.isRegistered<UnitController>()
+        ? Get.find<UnitController>()
+        : Get.put(UnitController(), permanent: true);
+
+    _unitWorker = ever(unitController.currentUnit, (_) {
+      if (mounted) setState(() {});
+    });
+
     final r = widget.initialRoutine;
     nameController = TextEditingController(text: r?.name ?? 'My Workout Plan');
     descriptionController = TextEditingController(text: r?.description ?? '');
-    selectedSplit = r?.splitType ?? 'Push/Pull/Legs';
+
+    const validSplits = ['Push/Pull/Legs', 'Upper/Lower', 'Full Body', 'Bro Split', 'Custom'];
+    final candidateSplit = r?.splitType ?? 'Push/Pull/Legs';
+    selectedSplit = validSplits.contains(candidateSplit) ? candidateSplit : 'Push/Pull/Legs';
 
     if (r != null && r.days.isNotEmpty) {
-      days = r.days.map((d) => d.copyWith()).toList();
+      days = r.days.map((d) {
+        return d.copyWith(
+          exercises: d.exercises.map((e) {
+            return e.copyWith(
+              id: (e.id.isNotEmpty && e.id != 'null') ? e.id : _uuid.v4(),
+            );
+          }).toList(),
+        );
+      }).toList();
     } else {
       // Default Push/Pull/Legs starter
       days = _generateDefaultDays(selectedSplit);
@@ -102,6 +126,7 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
 
   @override
   void dispose() {
+    _unitWorker?.dispose();
     nameController.dispose();
     descriptionController.dispose();
     super.dispose();
@@ -113,23 +138,38 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         title: Text(widget.initialRoutine == null ? 'Create Workout Plan' : 'Edit Workout Plan'),
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.panel,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => Get.back(),
         ),
         actions: [
-          TextButton(
-            onPressed: _savePlan,
-            child: const Text('SAVE', style: TextStyle(color: AppColors.green, fontWeight: FontWeight.bold, fontSize: 15)),
+          const Center(child: UnitSelectorPill()),
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: TextButton(
+              style: TextButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: const Color(0xFF0C0D12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: _savePlan,
+              child: const Text('SAVE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.5)),
+            ),
           ),
         ],
       ),
       body: SafeArea(
-        child: Column(
+        child: ResponsiveCenter(
+          maxWidth: 950,
+          child: Column(
           children: [
             // Plan Meta Header (Name & Split type)
             Padding(
@@ -215,10 +255,10 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
                           duration: const Duration(milliseconds: 250),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           decoration: BoxDecoration(
-                            color: isSelected ? AppColors.accent : AppColors.cardSolidLight,
-                            borderRadius: BorderRadius.circular(12),
+                            color: isSelected ? AppColors.accent : AppColors.cardSolid,
+                            borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: isSelected ? AppColors.accentLight : AppColors.borderLight.withValues(alpha: 0.4),
+                              color: isSelected ? AppColors.accent : AppColors.border,
                             ),
                           ),
                           child: Row(
@@ -227,15 +267,15 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
                                 day.dayName,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                  color: isSelected ? Colors.white : AppColors.textSecondary,
+                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                  color: isSelected ? const Color(0xFF0C0D12) : AppColors.textSecondary,
                                 ),
                               ),
                               if (isSelected && days.length > 1) ...[
                                 const SizedBox(width: 6),
                                 GestureDetector(
                                   onTap: () => _confirmDeleteDay(idx),
-                                  child: const Icon(Icons.close_rounded, size: 14, color: Colors.white70),
+                                  child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF0C0D12)),
                                 ),
                               ],
                             ],
@@ -246,10 +286,10 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
                   }),
                   // Add Day button
                   ActionChip(
-                    backgroundColor: AppColors.cardSolidLight,
-                    side: const BorderSide(color: AppColors.cyan),
-                    avatar: const Icon(Icons.add, size: 16, color: AppColors.cyan),
-                    label: const Text('Add Day', style: TextStyle(color: AppColors.cyan, fontSize: 12)),
+                    backgroundColor: AppColors.cardSolid,
+                    side: const BorderSide(color: AppColors.borderFocus),
+                    avatar: const Icon(Icons.add, size: 16, color: AppColors.accent),
+                    label: const Text('Add Day', style: TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
                     onPressed: _showAddDayDialog,
                   ),
                 ],
@@ -352,24 +392,15 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
                         ],
                       ),
                     )
-                  : Theme(
-                      data: Theme.of(context).copyWith(canvasColor: Colors.transparent),
-                      child: ReorderableListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-                        itemCount: activeDay.exercises.length,
-                        // ignore: deprecated_member_use
-                        onReorder: (oldIndex, newIndex) {
-                          setState(() {
-                            if (newIndex > oldIndex) newIndex -= 1;
-                            final item = activeDay.exercises.removeAt(oldIndex);
-                            activeDay.exercises.insert(newIndex, item);
-                          });
-                        },
-                        itemBuilder: (context, exIdx) {
-                          final ex = activeDay.exercises[exIdx];
-                          return _buildPlannedExerciseCard(activeDay, ex, exIdx, ValueKey(ex.id));
-                        },
-                      ),
+                  : ListView.builder(
+                      key: ValueKey('list_${activeDay.id}'),
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                      itemCount: activeDay.exercises.length,
+                      itemBuilder: (context, exIdx) {
+                        final ex = activeDay.exercises[exIdx];
+                        final cardKey = 'card_${activeDay.id}_${exIdx}_${ex.id}';
+                        return _buildPlannedExerciseCard(activeDay, ex, exIdx, ValueKey(cardKey));
+                      },
                     ),
             ),
 
@@ -390,8 +421,9 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildPlannedExerciseCard(RoutineDay day, RoutineDayExercise ex, int exIdx, Key key) {
     final setsList = ex.plannedSets.isNotEmpty
@@ -435,10 +467,13 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
             title: Text(
               ex.exerciseName,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              overflow: TextOverflow.ellipsis,
             ),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Row(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -448,7 +483,6 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
                     ),
                     child: Text(ex.targetMuscle, style: const TextStyle(fontSize: 11, color: AppColors.accentLight, fontWeight: FontWeight.w600)),
                   ),
-                  const SizedBox(width: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
@@ -457,7 +491,6 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
                     ),
                     child: Text('${setsList.length} Sets', style: const TextStyle(fontSize: 11, color: AppColors.cyan, fontWeight: FontWeight.w600)),
                   ),
-                  const SizedBox(width: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
@@ -472,19 +505,90 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Inline Set Count Stepper
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardSolid,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.borderLight),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        onTap: setsList.length > 1
+                            ? () => _updateExerciseSetCountInPlan(day, exIdx, setsList.length - 1)
+                            : null,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: setsList.length > 1 ? AppColors.cardSolidLight : AppColors.cardSolidLight.withValues(alpha: 0.3),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Icon(Icons.remove, size: 12, color: setsList.length > 1 ? AppColors.textPrimary : AppColors.textMuted),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          '${setsList.length}S',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.cyan),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: setsList.length < 30
+                            ? () => _updateExerciseSetCountInPlan(day, exIdx, setsList.length + 1)
+                            : null,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: AppColors.cardSolidLight,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Icon(Icons.add, size: 12, color: AppColors.cyan),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 2),
                 IconButton(
-                  icon: const Icon(Icons.edit_note_rounded, color: AppColors.cyan, size: 22),
+                  icon: const Icon(Icons.edit_note_rounded, color: AppColors.cyan, size: 20),
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
                   onPressed: () => _openDynamicExerciseBuilder(day, existingEx: ex, exIdx: exIdx),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, color: AppColors.coral, size: 20),
+                  icon: const Icon(Icons.delete_outline_rounded, color: AppColors.coral, size: 18),
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(),
                   onPressed: () {
                     setState(() {
                       day.exercises.removeAt(exIdx);
                     });
                   },
                 ),
-                const Icon(Icons.drag_handle_rounded, color: AppColors.textMuted, size: 20),
+                if (day.exercises.length > 1) ...[
+                  IconButton(
+                    icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                    color: exIdx > 0 ? AppColors.textSecondary : AppColors.textMuted.withValues(alpha: 0.25),
+                    onPressed: exIdx > 0 ? () => _moveExercise(day, exIdx, -1) : null,
+                    tooltip: 'Move Up',
+                    constraints: const BoxConstraints(),
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                    color: exIdx < day.exercises.length - 1 ? AppColors.textSecondary : AppColors.textMuted.withValues(alpha: 0.25),
+                    onPressed: exIdx < day.exercises.length - 1 ? () => _moveExercise(day, exIdx, 1) : null,
+                    tooltip: 'Move Down',
+                    constraints: const BoxConstraints(),
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                  ),
+                ],
               ],
             ),
             onTap: () => _openDynamicExerciseBuilder(day, existingEx: ex, exIdx: exIdx),
@@ -518,7 +622,7 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
               runSpacing: 6,
               children: setsList.map((s) {
                 final wStr = s.targetWeight > 0
-                    ? '${s.targetWeight.toStringAsFixed(s.targetWeight.truncateToDouble() == s.targetWeight ? 0 : 1)}kg'
+                    ? unitController.formatWeight(s.targetWeight)
                     : 'BW';
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -538,6 +642,59 @@ class _PlanBuilderViewState extends State<PlanBuilderView> with SingleTickerProv
         ],
       ),
     );
+  }
+
+  void _updateExerciseSetCountInPlan(RoutineDay day, int exIdx, int newCount) {
+    if (exIdx >= day.exercises.length || newCount < 1 || newCount > 30) return;
+    final ex = day.exercises[exIdx];
+    final currentSets = List<PlannedSetData>.from(
+      ex.plannedSets.isNotEmpty
+          ? ex.plannedSets
+          : List.generate(
+              ex.targetSets,
+              (i) => PlannedSetData(
+                setNumber: i + 1,
+                targetWeight: ex.targetWeight,
+                targetReps: ex.targetReps,
+              ),
+            ),
+    );
+
+    if (newCount == currentSets.length) return;
+
+    if (newCount > currentSets.length) {
+      final lastSet = currentSets.isNotEmpty ? currentSets.last : null;
+      final defaultWeight = lastSet?.targetWeight ?? ex.targetWeight;
+      final defaultReps = (lastSet != null && lastSet.targetReps > 0) ? lastSet.targetReps : ex.targetReps;
+
+      for (int i = currentSets.length; i < newCount; i++) {
+        currentSets.add(
+          PlannedSetData(
+            setNumber: i + 1,
+            targetWeight: defaultWeight,
+            targetReps: defaultReps,
+          ),
+        );
+      }
+    } else {
+      currentSets.removeRange(newCount, currentSets.length);
+    }
+
+    setState(() {
+      day.exercises[exIdx] = ex.copyWith(
+        targetSets: newCount,
+        plannedSets: currentSets,
+      );
+    });
+  }
+
+  void _moveExercise(RoutineDay day, int fromIndex, int delta) {
+    final toIndex = fromIndex + delta;
+    if (toIndex < 0 || toIndex >= day.exercises.length) return;
+    setState(() {
+      final item = day.exercises.removeAt(fromIndex);
+      day.exercises.insert(toIndex, item);
+    });
   }
 
   void _openDynamicExerciseBuilder(RoutineDay day, {RoutineDayExercise? existingEx, int? exIdx}) {

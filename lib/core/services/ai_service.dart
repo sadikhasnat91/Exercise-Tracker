@@ -10,6 +10,7 @@ import '../../data/models/workout_session_model.dart';
 import '../../data/models/nutrition_model.dart';
 import '../../data/models/body_weight_model.dart';
 import '../../data/models/ai_chat_model.dart';
+import '../controllers/unit_controller.dart';
 
 class AiService {
   static final AiService _instance = AiService._internal();
@@ -274,7 +275,15 @@ class AiService {
         'carbs': nutrition.totalCarbs,
         'fat': nutrition.totalFat,
       },
-      'weightHistory': weightLogs.take(5).map((w) => '${w.logDate.toIso8601String().split('T').first}: ${w.weight}kg').toList(),
+      'weightHistory': weightLogs.take(5).map((w) {
+        String wStr;
+        try {
+          wStr = UnitController.to.formatWeight(w.weight);
+        } catch (_) {
+          wStr = '${w.weight} kg';
+        }
+        return '${w.logDate.toIso8601String().split('T').first}: $wStr';
+      }).toList(),
     };
   }
 
@@ -303,13 +312,23 @@ class AiService {
 
     // 2. Weight progression / "Why is my weight not changing?"
     if (lower.contains('weight not changing') || lower.contains('am i progressing') || lower.contains('progress')) {
-      final currentWeight = profile?.currentWeight ?? 0;
-      final targetWeight = profile?.targetWeight ?? 0;
+      final currentWeight = (profile?.currentWeight ?? 0).toDouble();
+      final targetWeight = (profile?.targetWeight ?? 0).toDouble();
       final totalSessions = sessions.length;
 
+      String curStr = 'Not recorded yet';
+      String tarStr = 'Not recorded yet';
+      try {
+        if (currentWeight > 0) curStr = UnitController.to.formatWeight(currentWeight);
+        if (targetWeight > 0) tarStr = UnitController.to.formatWeight(targetWeight);
+      } catch (_) {
+        if (currentWeight > 0) curStr = '$currentWeight kg';
+        if (targetWeight > 0) tarStr = '$targetWeight kg';
+      }
+
       return "Here is what your actual data shows:\n"
-          "• Current Weight: ${currentWeight > 0 ? '$currentWeight kg' : 'Not recorded yet'}\n"
-          "• Target Weight: ${targetWeight > 0 ? '$targetWeight kg' : 'Not recorded yet'}\n"
+          "• Current Weight: $curStr\n"
+          "• Target Weight: $tarStr\n"
           "• Goal: **${goal.goalType}**\n"
           "• Completed Workout Sessions: $totalSessions\n\n"
           "Weight fluctuations often mask fat loss or muscle gain due to water retention, glycogen storage, and sodium intake. If your strength numbers in the gym are going up while body measurements and progress photos show improvement, you are experiencing positive body recomposition. Make sure you log your weight consistently every morning under the same conditions!";

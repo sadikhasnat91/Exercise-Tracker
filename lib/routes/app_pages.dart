@@ -88,14 +88,28 @@ class AppPages {
     ),
     GetPage(
       name: AppRoutes.planDetail,
-      page: () => PlanDetailView(initialRoutine: Get.arguments as WorkoutRoutine?),
+      page: () => PlanDetailView(initialRoutine: Get.arguments is WorkoutRoutine ? Get.arguments as WorkoutRoutine : null),
+      binding: BindingsBuilder(() {
+        Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
+      }),
+    ),
+    GetPage(
+      name: '/PlanDetailView',
+      page: () => PlanDetailView(initialRoutine: Get.arguments is WorkoutRoutine ? Get.arguments as WorkoutRoutine : null),
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),
     ),
     GetPage(
       name: AppRoutes.routineDetail,
-      page: () => const PlanBuilderView(),
+      page: () => PlanBuilderView(initialRoutine: Get.arguments is WorkoutRoutine ? Get.arguments as WorkoutRoutine : null),
+      binding: BindingsBuilder(() {
+        Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
+      }),
+    ),
+    GetPage(
+      name: '/PlanBuilderView',
+      page: () => PlanBuilderView(initialRoutine: Get.arguments is WorkoutRoutine ? Get.arguments as WorkoutRoutine : null),
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),

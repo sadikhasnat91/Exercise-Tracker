@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/controllers/unit_controller.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../controllers/workout_controller.dart';
 import '../../../data/models/workout_session_model.dart';
@@ -26,12 +28,23 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Workout History & Progress'),
-        backgroundColor: Colors.transparent,
+        title: const Text(
+          'Workout History',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, letterSpacing: 0.5),
+        ),
+        backgroundColor: AppColors.panel,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => Get.back(),
+        ),
+        actions: const [
+          Center(child: UnitSelectorPill()),
+          SizedBox(width: 12),
+        ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(color: AppColors.borderLight, height: 1),
         ),
       ),
       body: Obx(() {
@@ -71,45 +84,80 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
           selectedExerciseForChart = distinctExercises.first;
         }
 
-        return ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          physics: const BouncingScrollPhysics(),
-          children: [
+        final hPadding = Responsive.horizontalPadding(context);
+
+        return ResponsiveCenter(
+          maxWidth: 1050,
+          child: ListView(
+            padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 12),
+            physics: const BouncingScrollPhysics(),
+            children: [
             // Exercise Progression Chart Card
             if (distinctExercises.isNotEmpty && selectedExerciseForChart != null) ...[
               GlassCard(
                 padding: const EdgeInsets.all(18),
-                borderColor: AppColors.cyan.withValues(alpha: 0.4),
-                glowColor: AppColors.cyan,
+                borderColor: AppColors.borderLight,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        const Text(
-                          'Exercise Strength Trend',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: AppColors.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'STRENGTH PROGRESSION',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.1,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
-                        DropdownButton<String>(
-                          value: selectedExerciseForChart,
-                          dropdownColor: AppColors.cardSolid,
-                          style: const TextStyle(color: AppColors.cyan, fontSize: 13, fontWeight: FontWeight.bold),
-                          underline: const SizedBox.shrink(),
-                          items: distinctExercises.map((e) {
-                            return DropdownMenuItem(value: e, child: Text(e));
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() {
-                                selectedExerciseForChart = val;
-                              });
-                            }
-                          },
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.cardSolidLight,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.borderLight),
+                          ),
+                          child: DropdownButton<String>(
+                            value: selectedExerciseForChart,
+                            dropdownColor: AppColors.panel,
+                            style: const TextStyle(color: AppColors.accent, fontSize: 12, fontWeight: FontWeight.bold),
+                            underline: const SizedBox.shrink(),
+                            isDense: true,
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AppColors.accent),
+                            items: distinctExercises.map((e) {
+                              return DropdownMenuItem(value: e, child: Text(e));
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() {
+                                  selectedExerciseForChart = val;
+                                });
+                              }
+                            },
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     SizedBox(
                       height: 180,
                       child: _buildExerciseTrendChart(sessions, selectedExerciseForChart!),
@@ -141,7 +189,8 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
             ...sessions.map((session) => _buildHistorySessionCard(session)),
             const SizedBox(height: 40),
           ],
-        );
+        ),
+      );
       }),
     );
   }
@@ -164,11 +213,12 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
           final completed = ex.sets.where((set) => set.isCompleted && set.weight > 0).toList();
           if (completed.isNotEmpty) {
             final maxWeight = completed.fold<double>(0, (prev, set) => set.weight > prev ? set.weight : prev);
-            spots.add(FlSpot(pointIndex.toDouble(), maxWeight));
+            final dispMax = UnitController.to.toDisplay(maxWeight);
+            spots.add(FlSpot(pointIndex.toDouble(), dispMax));
             dateLabels.add(DateFormat('M/d').format(s.startedAt));
 
-            if (maxWeight < minW) minW = maxWeight;
-            if (maxWeight > maxW) maxW = maxWeight;
+            if (dispMax < minW) minW = dispMax;
+            if (dispMax > maxW) maxW = dispMax;
             pointIndex++;
           }
         }
@@ -189,7 +239,7 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          getDrawingHorizontalLine: (_) => FlLine(color: AppColors.borderLight.withValues(alpha: 0.2), strokeWidth: 0.8),
+          getDrawingHorizontalLine: (_) => FlLine(color: AppColors.borderLight.withValues(alpha: 0.5), strokeWidth: 0.8),
         ),
         titlesData: FlTitlesData(
           rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -197,8 +247,8 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 36,
-              getTitlesWidget: (val, _) => Text('${val.toInt()}kg', style: const TextStyle(color: AppColors.textMuted, fontSize: 10)),
+              reservedSize: 48,
+              getTitlesWidget: (val, _) => Text('${val.toInt()} ${UnitController.to.unitLabel}', style: const TextStyle(color: AppColors.textMuted, fontSize: 10, fontFamily: 'monospace')),
             ),
           ),
           bottomTitles: AxisTitles(
@@ -208,7 +258,7 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
                 final idx = val.toInt();
                 if (idx >= 0 && idx < dateLabels.length) {
                   return Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.only(top: 6),
                     child: Text(dateLabels[idx], style: const TextStyle(color: AppColors.textMuted, fontSize: 10)),
                   );
                 }
@@ -224,13 +274,28 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
           LineChartBarData(
             spots: spots,
             isCurved: true,
-            color: AppColors.cyan,
-            barWidth: 3,
+            color: AppColors.accent,
+            barWidth: 2.5,
             isStrokeCapRound: true,
-            dotData: const FlDotData(show: true),
+            dotData: FlDotData(
+              show: true,
+              getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
+                radius: 3.5,
+                color: AppColors.accent,
+                strokeWidth: 2,
+                strokeColor: AppColors.bg,
+              ),
+            ),
             belowBarData: BarAreaData(
               show: true,
-              color: AppColors.cyan.withValues(alpha: 0.15),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.accent.withValues(alpha: 0.20),
+                  AppColors.accent.withValues(alpha: 0.0),
+                ],
+              ),
             ),
           ),
         ],
@@ -245,87 +310,99 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
     final volume = session.totalVolume;
 
     return GlassCard(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(18),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       borderColor: AppColors.borderLight,
-      child: ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(top: 12),
-        title: Text(
-          session.name,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(formattedDate, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.green.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(10),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(top: 10),
+          title: Text(
+            session.name,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
           ),
-          child: Text(
-            '${durationMins}m',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.green),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(formattedDate, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
-        ),
-        children: [
-          // Stat chips
-          Row(
-            children: [
-              _buildStatChip(Icons.fitness_center_rounded, '${volume.toStringAsFixed(0)} kg Volume'),
-              const SizedBox(width: 8),
-              _buildStatChip(Icons.repeat_rounded, '${session.totalCompletedSets} Sets'),
-              const SizedBox(width: 8),
-              _buildStatChip(Icons.list_alt_rounded, '${session.exercises.length} Exercises'),
-            ],
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.cardSolidLight,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.borderLight),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.timer_outlined, size: 12, color: AppColors.accent),
+                const SizedBox(width: 4),
+                Text(
+                  '${durationMins}m',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          const Divider(color: AppColors.borderLight, height: 1),
-          const SizedBox(height: 10),
+          children: [
+            // Stat chips
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _buildStatChip(Icons.fitness_center_rounded, '${UnitController.to.formatWeight(volume)} Vol'),
+                _buildStatChip(Icons.check_circle_outline_rounded, '${session.totalCompletedSets} Sets'),
+                _buildStatChip(Icons.format_list_bulleted_rounded, '${session.exercises.length} Exercises'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(color: AppColors.borderLight, height: 1),
+            const SizedBox(height: 10),
 
-          // Exercise breakdown with all sets
-          ...session.exercises.map((ex) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    ex.exerciseName,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.accentLight),
-                  ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: ex.sets.map((s) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: s.isCompleted ? AppColors.cardSolidLight : AppColors.cardSolid,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: s.isCompleted ? AppColors.green.withValues(alpha: 0.4) : AppColors.borderLight,
+            // Exercise breakdown with all sets
+            ...session.exercises.map((ex) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ex.exerciseName,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: ex.sets.map((s) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: s.isCompleted ? const Color(0xFF0F261B) : AppColors.cardSolidLight,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: s.isCompleted ? AppColors.emerald.withValues(alpha: 0.5) : AppColors.borderLight,
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          'S${s.setNumber}: ${s.weight.toStringAsFixed(s.weight.truncateToDouble() == s.weight ? 0 : 1)}kg × ${s.reps}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: s.isCompleted ? AppColors.textPrimary : AppColors.textMuted,
-                            fontWeight: s.isCompleted ? FontWeight.w600 : FontWeight.normal,
+                          child: Text(
+                            'S${s.setNumber}: ${UnitController.to.formatWeight(s.weight)} × ${s.reps}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFamily: 'monospace',
+                              color: s.isCompleted ? AppColors.emerald : AppColors.textMuted,
+                              fontWeight: s.isCompleted ? FontWeight.w700 : FontWeight.normal,
+                            ),
                           ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
       ),
     );
   }
@@ -335,14 +412,15 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.cardSolidLight,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.borderLight),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: AppColors.accentLight),
-          const SizedBox(width: 4),
-          Text(text, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+          Icon(icon, size: 12, color: AppColors.accent),
+          const SizedBox(width: 5),
+          Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
         ],
       ),
     );

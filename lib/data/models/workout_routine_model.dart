@@ -304,6 +304,7 @@ class RoutineDayExercise {
       : '$targetReps';
 
   RoutineDayExercise copyWith({
+    String? id,
     String? exerciseId,
     String? exerciseName,
     String? targetMuscle,
@@ -320,7 +321,7 @@ class RoutineDayExercise {
   }) {
     final sets = plannedSets ?? this.plannedSets;
     return RoutineDayExercise(
-      id: id,
+      id: id ?? this.id,
       routineDayId: routineDayId,
       exerciseId: exerciseId ?? this.exerciseId,
       exerciseName: exerciseName ?? this.exerciseName,

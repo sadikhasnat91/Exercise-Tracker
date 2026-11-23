@@ -9,6 +9,7 @@ class UserProfile {
   final double? targetWeight; // kg
   final String? gender;
   final String experienceLevel; // Beginner, Intermediate, Advanced
+  final String weightUnit; // 'kg' or 'lb'
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -23,6 +24,7 @@ class UserProfile {
     this.targetWeight,
     this.gender,
     this.experienceLevel = 'Intermediate',
+    this.weightUnit = 'kg',
     this.createdAt,
     this.updatedAt,
   });
@@ -39,6 +41,7 @@ class UserProfile {
       targetWeight: (json['target_weight'] as num?)?.toDouble(),
       gender: json['gender'] as String?,
       experienceLevel: json['experience_level'] as String? ?? 'Intermediate',
+      weightUnit: json['weight_unit'] as String? ?? 'kg',
       createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at']) : null,
       updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at']) : null,
     );
@@ -56,6 +59,7 @@ class UserProfile {
       'target_weight': targetWeight,
       'gender': gender,
       'experience_level': experienceLevel,
+      'weight_unit': weightUnit,
       'updated_at': DateTime.now().toIso8601String(),
     };
   }
@@ -70,6 +74,7 @@ class UserProfile {
     double? targetWeight,
     String? gender,
     String? experienceLevel,
+    String? weightUnit,
   }) {
     return UserProfile(
       id: id,
@@ -82,6 +87,7 @@ class UserProfile {
       targetWeight: targetWeight ?? this.targetWeight,
       gender: gender ?? this.gender,
       experienceLevel: experienceLevel ?? this.experienceLevel,
+      weightUnit: weightUnit ?? this.weightUnit,
       createdAt: createdAt,
       updatedAt: DateTime.now(),
     );

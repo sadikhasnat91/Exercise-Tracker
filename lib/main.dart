@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'core/constants/app_colors.dart';
 import 'core/bindings/initial_binding.dart';
@@ -7,6 +8,12 @@ import 'routes/app_routes.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: AppColors.panel,
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
   runApp(const FitLogApp());
 }
 
@@ -26,6 +33,7 @@ class FitLogApp extends StatelessWidget {
         useMaterial3: true,
         brightness: Brightness.dark,
         scaffoldBackgroundColor: AppColors.bg,
+        canvasColor: AppColors.bg,
         colorScheme: ColorScheme.fromSeed(
           seedColor: AppColors.accent,
           brightness: Brightness.dark,
@@ -35,17 +43,39 @@ class FitLogApp extends StatelessWidget {
           surface: AppColors.cardSolid,
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.transparent,
+          backgroundColor: AppColors.bg,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
-          centerTitle: true,
+          scrolledUnderElevation: 0,
+          centerTitle: false,
           titleTextStyle: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
-            letterSpacing: 0.5,
+            letterSpacing: 0.3,
           ),
           iconTheme: IconThemeData(color: AppColors.textPrimary),
+        ),
+        dividerTheme: const DividerThemeData(
+          color: AppColors.borderLight,
+          thickness: 1,
+          space: 1,
+        ),
+        cardTheme: const CardThemeData(
+          color: AppColors.cardSolid,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+            side: BorderSide(color: AppColors.borderLight, width: 1.0),
+          ),
+        ),
+        dialogTheme: const DialogThemeData(
+          backgroundColor: AppColors.cardSolid,
+          elevation: 8,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+            side: BorderSide(color: AppColors.border, width: 1.0),
+          ),
         ),
         fontFamily: 'sans-serif',
       ),

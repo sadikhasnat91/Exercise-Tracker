@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 
+/// High-contrast, tactile athletic action button.
+/// Built for real gym environments: high visibility, large touch targets,
+/// zero muddy neon glow shadows.
 class CustomButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;
   final bool isLoading;
   final IconData? icon;
   final Color? backgroundColor;
+  final Color? textColor;
   final Gradient? gradient;
   final double? width;
   final double height;
   final double borderRadius;
+  final bool isOutlined;
 
   const CustomButton({
     super.key,
@@ -19,74 +24,72 @@ class CustomButton extends StatelessWidget {
     this.isLoading = false,
     this.icon,
     this.backgroundColor,
+    this.textColor,
     this.gradient,
     this.width,
-    this.height = 52,
-    this.borderRadius = 14,
+    this.height = 50,
+    this.borderRadius = 12,
+    this.isOutlined = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final effectiveGradient = backgroundColor == null && gradient == null
-        ? AppColors.primaryGradient
-        : gradient;
+    final bool isAccent = backgroundColor == null && gradient == null;
+    final Color effectiveBg = backgroundColor ?? (isAccent ? AppColors.accent : Colors.transparent);
+    final Color effectiveText = textColor ?? (isAccent ? const Color(0xFF0C0D12) : AppColors.textPrimary);
 
-    return Container(
+    return SizedBox(
       width: width ?? double.infinity,
       height: height,
-      decoration: BoxDecoration(
-        color: effectiveGradient == null ? (backgroundColor ?? AppColors.accent) : null,
-        gradient: effectiveGradient,
-        borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: [
-          BoxShadow(
-            color: (backgroundColor ?? AppColors.accent).withValues(alpha: 0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
       child: Material(
-        color: Colors.transparent,
+        color: isOutlined ? Colors.transparent : effectiveBg,
+        borderRadius: BorderRadius.circular(borderRadius),
         child: InkWell(
           borderRadius: BorderRadius.circular(borderRadius),
           onTap: isLoading ? null : onPressed,
-          child: Center(
-            child: isLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Colors.white,
-                    ),
-                  )
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (icon != null) ...[
-                        Icon(icon, color: Colors.white, size: 20),
-                        const SizedBox(width: 8),
-                      ],
-                      Flexible(
-                        child: Text(
-                          text,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            letterSpacing: 0.5,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(borderRadius),
+              border: isOutlined ? Border.all(color: AppColors.borderFocus, width: 1.2) : null,
+              gradient: isOutlined ? null : gradient,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Center(
+              child: isLoading
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: effectiveText,
+                      ),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (icon != null) ...[
+                          Icon(icon, color: effectiveText, size: 19),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(
+                          child: Text(
+                            text,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: effectiveText,
+                              letterSpacing: 0.6,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+            ),
           ),
         ),
       ),
     );
   }
 }
-

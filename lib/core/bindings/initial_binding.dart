@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import '../controllers/unit_controller.dart';
 import '../../modules/splash/controllers/splash_controller.dart';
 import '../../modules/auth/controllers/auth_controller.dart';
 import '../../modules/dashboard/controllers/dashboard_controller.dart';
@@ -12,6 +13,7 @@ import '../../modules/reminders/controllers/reminder_controller.dart';
 class InitialBinding extends Bindings {
   @override
   void dependencies() {
+    Get.put<UnitController>(UnitController(), permanent: true);
     Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
     Get.lazyPut<DashboardController>(() => DashboardController(), fenix: true);
     Get.lazyPut<NutritionController>(() => NutritionController(), fenix: true);

@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/controllers/unit_controller.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/muscle_map_widget.dart';
+import '../../../core/widgets/exercise_thumbnail.dart';
+import '../../../core/widgets/exercise_anatomy_detail_sheet.dart';
 import '../../../data/models/workout_routine_model.dart';
 import '../controllers/workout_controller.dart';
 import 'plan_builder_view.dart';
@@ -45,13 +50,16 @@ class PlanDetailView extends StatelessWidget {
         backgroundColor: AppColors.bg,
         appBar: AppBar(
           title: Text(routine.name),
-          backgroundColor: Colors.transparent,
+          backgroundColor: AppColors.panel,
           elevation: 0,
+          scrolledUnderElevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
             onPressed: () => Get.back(),
           ),
           actions: [
+            const Center(child: UnitSelectorPill()),
+            const SizedBox(width: 4),
             IconButton(
               tooltip: 'Edit Plan',
               icon: const Icon(Icons.edit_note_rounded, color: AppColors.cyan, size: 24),
@@ -75,7 +83,9 @@ class PlanDetailView extends StatelessWidget {
           ],
         ),
         body: SafeArea(
-          child: Column(
+          child: ResponsiveCenter(
+            maxWidth: 1000,
+            child: Column(
             children: [
               Expanded(
                 child: ListView(
@@ -239,9 +249,9 @@ class PlanDetailView extends StatelessWidget {
               // Bottom Action Dock
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.cardSolid,
-                  border: Border(top: BorderSide(color: AppColors.borderLight.withValues(alpha: 0.5))),
+                decoration: const BoxDecoration(
+                  color: AppColors.panel,
+                  border: Border(top: BorderSide(color: AppColors.borderLight)),
                 ),
                 child: Row(
                   children: [
@@ -251,6 +261,7 @@ class PlanDetailView extends StatelessWidget {
                           text: 'SET AS ACTIVE PLAN',
                           icon: Icons.check_circle_rounded,
                           backgroundColor: AppColors.green,
+                          textColor: const Color(0xFF0C0D12),
                           onPressed: () => controller.setActivePlan(routine.id),
                           height: 48,
                         ),
@@ -260,25 +271,33 @@ class PlanDetailView extends StatelessWidget {
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.green,
-                            side: const BorderSide(color: AppColors.green, width: 1.5),
+                            side: const BorderSide(color: AppColors.green, width: 1.2),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                           onPressed: null,
                           icon: const Icon(Icons.check_circle_rounded, color: AppColors.green, size: 18),
-                          label: const Text('CURRENTLY ACTIVE', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.green)),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('CURRENTLY ACTIVE', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.green, fontSize: 12)),
+                          ),
                         ),
                       ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: CustomButton(
-                        text: 'EDIT PLAN',
-                        icon: Icons.edit_note_rounded,
-                        backgroundColor: AppColors.cyan,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.textPrimary,
+                          backgroundColor: AppColors.cardSolidLight,
+                          side: const BorderSide(color: AppColors.borderFocus),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
                         onPressed: () {
                           Get.to(() => PlanBuilderView(initialRoutine: routine));
                         },
-                        height: 48,
+                        icon: const Icon(Icons.edit_note_rounded, size: 18, color: AppColors.accent),
+                        label: const Text('EDIT PLAN', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                       ),
                     ),
                   ],
@@ -287,7 +306,8 @@ class PlanDetailView extends StatelessWidget {
             ],
           ),
         ),
-      );
+      ),
+    );
     });
   }
 
@@ -309,9 +329,15 @@ class PlanDetailView extends StatelessWidget {
           children: [
             Icon(icon, color: color, size: 18),
             const SizedBox(height: 4),
-            Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+            ),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+            ),
           ],
         ),
       ),
@@ -390,17 +416,78 @@ class PlanDetailView extends StatelessWidget {
                   padding: EdgeInsets.all(16),
                   child: Text('No exercises added to this day yet.', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
                 )
-              else
+              else ...[
+                // Muscle activation telemetry banner
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardSolid,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.4)),
+                    ),
+                    child: Row(
+                      children: [
+                        MuscleMapWidget(
+                          targetMuscle: day.exercises.isNotEmpty
+                              ? day.exercises.first.targetMuscle
+                              : 'General',
+                          width: 54,
+                          height: 72,
+                          showLabel: false,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'ACTIVATED MUSCLES',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
+                                  color: AppColors.cyan,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: day.exercises.map((e) => e.targetMuscle).toSet().map((m) {
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.accent.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+                                    ),
+                                    child: Text(
+                                      m,
+                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.accentLight),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   child: Column(
                     children: day.exercises.asMap().entries.map((exEntry) {
                       final eIdx = exEntry.key;
                       final ex = exEntry.value;
-                      return _buildExerciseDetailRow(eIdx, ex);
+                      return _buildExerciseDetailRow(context, eIdx, ex);
                     }).toList(),
                   ),
                 ),
+              ],
 
               // Quick Start Workout button for this day
               Padding(
@@ -429,7 +516,7 @@ class PlanDetailView extends StatelessWidget {
     );
   }
 
-  Widget _buildExerciseDetailRow(int index, RoutineDayExercise ex) {
+  Widget _buildExerciseDetailRow(BuildContext context, int index, RoutineDayExercise ex) {
     final setsList = ex.plannedSets.isNotEmpty
         ? ex.plannedSets
         : List.generate(
@@ -441,7 +528,15 @@ class PlanDetailView extends StatelessWidget {
             ),
           );
 
-    return Container(
+    return GestureDetector(
+      onTap: () {
+        ExerciseAnatomyDetailSheet.show(
+          context,
+          exerciseName: ex.exerciseName,
+          targetMuscle: ex.targetMuscle,
+        );
+      },
+      child: Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -453,44 +548,64 @@ class PlanDetailView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                children: [
-                  Text(
-                    '${index + 1}.',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textMuted),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    ex.exerciseName,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                  ),
-                ],
+              ExerciseThumbnail(
+                exerciseName: ex.exerciseName,
+                targetMuscle: ex.targetMuscle,
+                width: 48,
+                height: 48,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ex.exerciseName,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            ex.targetMuscle,
+                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.accentLight),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${setsList.length} Sets • ${ex.repRangeText} Reps',
+                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(6),
+                  color: AppColors.cardSolidLight,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.borderLight),
                 ),
                 child: Text(
-                  ex.targetMuscle,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.accentLight),
+                  '${ex.restSeconds}s Rest',
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.amber),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-
-          // Target stats
-          Row(
-            children: [
-              Text('${setsList.length} Sets', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.cyan)),
-              const Text(' • ', style: TextStyle(color: AppColors.textMuted)),
-              Text('${ex.repRangeText} Reps', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-              const Text(' • ', style: TextStyle(color: AppColors.textMuted)),
-              Text('${ex.restSeconds}s Rest', style: const TextStyle(fontSize: 12, color: AppColors.amber)),
             ],
           ),
 
@@ -536,8 +651,9 @@ class PlanDetailView extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   void _confirmDelete(BuildContext context, WorkoutController controller, WorkoutRoutine routine) {
     Get.dialog(

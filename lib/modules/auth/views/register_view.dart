@@ -2,9 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/widgets/glass_card.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/custom_button.dart';
-import '../../../core/widgets/custom_text_field.dart';
 import '../controllers/auth_controller.dart';
 
 class RegisterView extends GetView<AuthController> {
@@ -12,168 +11,293 @@ class RegisterView extends GetView<AuthController> {
 
   @override
   Widget build(BuildContext context) {
+    final hPadding = Responsive.horizontalPadding(context);
+
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: const Color(0xFF08090C),
       body: Stack(
-        fit: StackFit.expand,
         children: [
-          Image.asset(
-            'assets/IM2.jpeg',
-            fit: BoxFit.cover,
-            errorBuilder: (ctx, err, stack) => const ColoredBox(color: AppColors.bg),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.65),
-                  AppColors.bg.withValues(alpha: 0.95),
-                ],
-              ),
+          // 1. Gym Photography Backdrop
+          Positioned.fill(
+            child: Image.asset(
+              'assets/athlete_onboarding.png',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.cyan.withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.cyan.withValues(alpha: 0.4),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.cyan.withValues(alpha: 0.25),
-                              blurRadius: 20,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.person_add_alt_1_rounded,
-                          size: 38,
-                          color: AppColors.cyan,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'START YOUR JOURNEY',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.5,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Create your personal fitness profile',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-                    GlassCard(
-                      padding: const EdgeInsets.all(22),
-                      borderColor: AppColors.cyan.withValues(alpha: 0.3),
-                      glowColor: AppColors.cyan,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          CustomTextField(
-                            controller: controller.nameController,
-                            label: 'Full Name',
-                            hint: 'Alex Morgan',
-                            prefixIcon: Icons.person_outline,
-                          ),
-                          const SizedBox(height: 16),
-                          CustomTextField(
-                            controller: controller.emailController,
-                            label: 'Email Address',
-                            hint: 'alex@example.com',
-                            prefixIcon: Icons.email_outlined,
-                            keyboardType: TextInputType.emailAddress,
-                          ),
-                          const SizedBox(height: 16),
-                          Obx(
-                            () => CustomTextField(
-                              controller: controller.passwordController,
-                              label: 'Password (min. 6 characters)',
-                              hint: '••••••••',
-                              prefixIcon: Icons.lock_outline,
-                              obscureText: !controller.isPasswordVisible.value,
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  controller.isPasswordVisible.value
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  color: AppColors.textMuted,
-                                  size: 20,
-                                ),
-                                onPressed: controller.togglePasswordVisibility,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 26),
-                          Obx(
-                            () => CustomButton(
-                              text: 'CREATE ACCOUNT',
-                              isLoading: controller.isLoading.value,
-                              onPressed: controller.register,
-                              gradient: const LinearGradient(
-                                colors: [AppColors.cyan, AppColors.accent],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              icon: Icons.check_circle_outline,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    RichText(
-                      textAlign: TextAlign.center,
-                      text: TextSpan(
-                        text: "Already have an account?  ",
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 14,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: 'Sign In',
-                            style: const TextStyle(
-                              color: AppColors.cyan,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            recognizer: TapGestureRecognizer()
-                              ..onTap = () => Get.back(),
-                          ),
-                        ],
-                      ),
-                    ),
+
+          // 2. Obsidian Atmospheric Fade
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.25, 0.65, 1.0],
+                  colors: [
+                    const Color(0xFF07080B).withValues(alpha: 0.85),
+                    const Color(0xFF0B0D14).withValues(alpha: 0.92),
+                    const Color(0xFF0A0C13).withValues(alpha: 0.98),
+                    const Color(0xFF07080C),
                   ],
                 ),
               ),
             ),
           ),
+
+          // 3. Scrollable Form Content
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 20),
+                physics: const BouncingScrollPhysics(),
+                child: ResponsiveCenter(
+                  maxWidth: 440,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Back to Login Button
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          icon: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF131622),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFF252A3C)),
+                            ),
+                            child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 18),
+                          ),
+                          onPressed: () => Get.back(),
+                        ),
+                      ),
+
+                      // Top Athlete Badge
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: AppColors.cyan.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.cyan.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Icon(Icons.person_add_alt_1_rounded, size: 14, color: AppColors.cyan),
+                              SizedBox(width: 6),
+                              Text(
+                                'NEW ATHLETE REGISTRATION',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.2,
+                                  color: AppColors.cyan,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // Editorial Title
+                      const Text(
+                        'FORGE YOUR\nPHYSIQUE.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 34,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.5,
+                          height: 1.05,
+                          color: Colors.white,
+                          fontFamily: 'sans-serif',
+                          shadows: [
+                            Shadow(color: Colors.black87, blurRadius: 16, offset: Offset(0, 4)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Create your athletic profile to unlock automated progressive overload & 3D biomechanics.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF9CA3AF),
+                          fontWeight: FontWeight.w500,
+                          height: 1.4,
+                        ),
+                      ),
+
+                      const SizedBox(height: 28),
+
+                      // Registration Form Surface
+                      Container(
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF131622),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFF252A3C), width: 1.2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.5),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Full Name Input
+                            _buildInputLabel('FULL NAME / ATHLETE ALIAS'),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: controller.nameController,
+                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                              decoration: _buildInputDecoration(
+                                hint: 'Alex Morgan',
+                                icon: Icons.badge_outlined,
+                              ),
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // Email Input
+                            _buildInputLabel('ATHLETE EMAIL'),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: controller.emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                              decoration: _buildInputDecoration(
+                                hint: 'alex@fitlog.app',
+                                icon: Icons.alternate_email_rounded,
+                              ),
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // Password Input
+                            _buildInputLabel('PASSWORD (MIN. 6 CHARACTERS)'),
+                            const SizedBox(height: 6),
+                            Obx(
+                              () => TextField(
+                                controller: controller.passwordController,
+                                obscureText: !controller.isPasswordVisible.value,
+                                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                                decoration: _buildInputDecoration(
+                                  hint: '••••••••••••',
+                                  icon: Icons.lock_outline_rounded,
+                                  suffix: IconButton(
+                                    icon: Icon(
+                                      controller.isPasswordVisible.value
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: const Color(0xFF8B949E),
+                                      size: 18,
+                                    ),
+                                    onPressed: controller.togglePasswordVisibility,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 24),
+
+                            // Submit Button
+                            Obx(
+                              () => CustomButton(
+                                text: 'ACTIVATE ATHLETE PASS',
+                                icon: Icons.check_circle_outline_rounded,
+                                isLoading: controller.isLoading.value,
+                                height: 50,
+                                onPressed: controller.register,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // Existing Athlete Sign In Link
+                      Center(
+                        child: RichText(
+                          textAlign: TextAlign.center,
+                          text: TextSpan(
+                            text: "Already registered?  ",
+                            style: const TextStyle(
+                              color: Color(0xFF8B949E),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            children: [
+                              TextSpan(
+                                text: 'Sign In Here',
+                                style: const TextStyle(
+                                  color: AppColors.accent,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.3,
+                                ),
+                                recognizer: TapGestureRecognizer()..onTap = () => Get.back(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildInputLabel(String label) {
+    return Text(
+      label,
+      style: const TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1.0,
+        color: Color(0xFF8B949E),
+      ),
+    );
+  }
+
+  InputDecoration _buildInputDecoration({
+    required String hint,
+    required IconData icon,
+    Widget? suffix,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Color(0xFF4B5563), fontSize: 13),
+      prefixIcon: Icon(icon, color: const Color(0xFF8B949E), size: 18),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: const Color(0xFF1A1E2E),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF252A3C)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF252A3C)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.cyan, width: 1.5),
       ),
     );
   }

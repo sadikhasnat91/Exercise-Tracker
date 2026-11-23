@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/widgets/glass_card.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../controllers/reminder_controller.dart';
 import '../../../data/models/reminder_model.dart';
@@ -14,78 +14,92 @@ class ReminderView extends GetView<ReminderController> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Gym Time Reminders'),
-        backgroundColor: Colors.transparent,
+        title: const Text(
+          'Gym Time Reminders',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, letterSpacing: 0.5),
+        ),
+        backgroundColor: AppColors.panel,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => Get.back(),
         ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(color: AppColors.borderLight, height: 1),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: Responsive.horizontalPadding(context), vertical: 14),
         physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Hero Intro Card
-            GlassCard(
-              padding: const EdgeInsets.all(18),
-              borderColor: AppColors.orange.withValues(alpha: 0.4),
-              glowColor: AppColors.orange,
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.orange.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
+        child: ResponsiveCenter(
+          maxWidth: 800,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Intro Info Card
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.borderLight),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.cardSolidLight,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.amber.withValues(alpha: 0.5)),
+                      ),
+                      child: const Icon(Icons.notifications_active_rounded, color: AppColors.amber, size: 24),
                     ),
-                    child: const Icon(Icons.notifications_active_rounded, color: AppColors.orange, size: 28),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
-                          'Consistent Training',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Real local notifications notify you before your scheduled gym session starts.',
-                          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-                        ),
-                      ],
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          Text(
+                            'Consistent Training Schedule',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Receive device notifications before your scheduled training sessions.',
+                            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-            // Reminders List
-            Obx(() {
-              if (controller.isLoading.value && controller.reminders.isEmpty) {
-                return const Center(child: CircularProgressIndicator(color: AppColors.accent));
-              }
+              // Reminders List
+              Obx(() {
+                if (controller.isLoading.value && controller.reminders.isEmpty) {
+                  return const Center(child: CircularProgressIndicator(color: AppColors.accent));
+                }
 
-              return Column(
-                children: controller.reminders.map((reminder) => _buildReminderCard(context, reminder)).toList(),
-              );
-            }),
-            const SizedBox(height: 24),
+                return Column(
+                  children: controller.reminders.map((reminder) => _buildReminderCard(context, reminder)).toList(),
+                );
+              }),
+              const SizedBox(height: 20),
 
-            // Instant Test Notification Trigger Button
-            CustomButton(
-              text: 'TRIGGER TEST NOTIFICATION NOW',
-              icon: Icons.notifications_none_rounded,
-              backgroundColor: AppColors.cardSolidLight,
-              onPressed: controller.sendTestNotification,
-              height: 48,
-            ),
-          ],
+              // Instant Test Notification Trigger Button
+              CustomButton(
+                text: 'TRIGGER TEST NOTIFICATION NOW',
+                icon: Icons.notifications_none_rounded,
+                backgroundColor: AppColors.cardSolidLight,
+                onPressed: controller.sendTestNotification,
+                height: 48,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -93,6 +107,7 @@ class ReminderView extends GetView<ReminderController> {
 
   Widget _buildReminderCard(BuildContext context, GymReminder reminder) {
     final timeStr = reminder.reminderTime.format(context);
+    final isSmall = Responsive.isSmallMobile(context);
     final daysMap = {
       1: 'M',
       2: 'T',
@@ -103,10 +118,14 @@ class ReminderView extends GetView<ReminderController> {
       7: 'Su',
     };
 
-    return GlassCard(
-      margin: const EdgeInsets.only(bottom: 16),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(18),
-      borderColor: AppColors.borderLight,
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderLight),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -115,11 +134,12 @@ class ReminderView extends GetView<ReminderController> {
             children: [
               Text(
                 reminder.title,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
               ),
               Switch(
                 value: reminder.isEnabled,
-                activeThumbColor: AppColors.orange,
+                activeThumbColor: AppColors.accent,
+                activeTrackColor: AppColors.accent.withValues(alpha: 0.3),
                 onChanged: (val) => controller.toggleReminder(reminder, val),
               ),
             ],
@@ -128,7 +148,7 @@ class ReminderView extends GetView<ReminderController> {
 
           // Time Selector Tile
           InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             onTap: () async {
               final picked = await showTimePicker(
                 context: context,
@@ -142,21 +162,22 @@ class ReminderView extends GetView<ReminderController> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: AppColors.cardSolidLight,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.borderLight),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: const [
-                      Icon(Icons.access_time_rounded, color: AppColors.orange, size: 20),
+                      Icon(Icons.access_time_rounded, color: AppColors.accent, size: 18),
                       SizedBox(width: 10),
-                      Text('Scheduled Time', style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
+                      Text('Scheduled Time', style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
                     ],
                   ),
                   Text(
                     timeStr,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, fontFamily: 'monospace', color: AppColors.textPrimary),
                   ),
                 ],
               ),
@@ -165,12 +186,14 @@ class ReminderView extends GetView<ReminderController> {
           const SizedBox(height: 14),
 
           // Day of week chips
-          const Text('Active Days:', style: TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+          const Text('Active Days:', style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [1, 2, 3, 4, 5, 6, 7].map((day) {
               final isSelected = reminder.daysOfWeek.contains(day);
+              final circleSize = isSmall ? 32.0 : 38.0;
+
               return GestureDetector(
                 onTap: () {
                   final updated = List<int>.from(reminder.daysOfWeek);
@@ -182,20 +205,20 @@ class ReminderView extends GetView<ReminderController> {
                   controller.updateReminderDays(reminder, updated);
                 },
                 child: Container(
-                  width: 38,
-                  height: 38,
+                  width: circleSize,
+                  height: circleSize,
                   decoration: BoxDecoration(
-                    color: isSelected ? AppColors.orange : AppColors.cardSolidLight,
+                    color: isSelected ? AppColors.accent : AppColors.cardSolidLight,
                     shape: BoxShape.circle,
-                    border: Border.all(color: isSelected ? AppColors.orange : AppColors.borderLight),
+                    border: Border.all(color: isSelected ? AppColors.accent : AppColors.borderLight),
                   ),
                   child: Center(
                     child: Text(
                       daysMap[day] ?? '',
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: isSelected ? Colors.white : AppColors.textMuted,
+                        fontSize: isSmall ? 10 : 12,
+                        fontWeight: FontWeight.w800,
+                        color: isSelected ? AppColors.bg : AppColors.textMuted,
                       ),
                     ),
                   ),
@@ -208,4 +231,3 @@ class ReminderView extends GetView<ReminderController> {
     );
   }
 }
-

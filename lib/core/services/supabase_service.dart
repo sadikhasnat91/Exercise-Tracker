@@ -1217,4 +1217,12 @@ class PreviousExerciseRecord {
     required this.suggestedStartingWeight,
     required this.summaryText,
   });
+
+  String formatSummary(dynamic unitController) {
+    if (sets.isEmpty) return summaryText;
+    return sets.map((s) {
+      final w = unitController.formatWeight(s.weight, includeUnit: true);
+      return '$w × ${s.reps}';
+    }).join(' • ');
+  }
 }

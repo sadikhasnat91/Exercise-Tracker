@@ -411,6 +411,58 @@ class WorkoutController extends GetxController {
     );
   }
 
+  void updateExerciseSetCount(int exerciseIndex, int targetCount) {
+    final session = activeSession.value;
+    if (session == null || exerciseIndex >= session.exercises.length) return;
+    if (targetCount < 1 || targetCount > 30) return;
+
+    final ex = session.exercises[exerciseIndex];
+    final currentSets = List<WorkoutSet>.from(ex.sets);
+    final currentCount = currentSets.length;
+
+    if (targetCount == currentCount) return;
+
+    if (targetCount > currentCount) {
+      // Expand: add new sets while preserving all existing sets and their values
+      final lastSet = currentSets.isNotEmpty ? currentSets.last : null;
+      final defaultWeight = lastSet?.weight ?? 0.0;
+      final defaultReps = (lastSet != null && lastSet.reps > 0) ? lastSet.reps : 10;
+      final defaultRest = (lastSet != null && lastSet.restSeconds > 0) ? lastSet.restSeconds : 90;
+
+      for (int i = currentCount; i < targetCount; i++) {
+        currentSets.add(
+          WorkoutSet(
+            id: _uuid.v4(),
+            sessionExerciseId: ex.id,
+            setNumber: i + 1,
+            reps: defaultReps,
+            weight: defaultWeight,
+            setType: 'Normal',
+            isCompleted: false,
+            restSeconds: defaultRest,
+          ),
+        );
+      }
+    } else {
+      // Contract: remove only the excess sets from the end, preserving earlier sets
+      currentSets.removeRange(targetCount, currentCount);
+    }
+
+    final updatedExercises = List<WorkoutSessionExercise>.from(session.exercises);
+    updatedExercises[exerciseIndex] = ex.copyWith(sets: currentSets);
+
+    activeSession.value = WorkoutSession(
+      id: session.id,
+      userId: session.userId,
+      routineId: session.routineId,
+      routineDayId: session.routineDayId,
+      name: session.name,
+      startedAt: session.startedAt,
+      status: session.status,
+      exercises: updatedExercises,
+    );
+  }
+
   void addSetToExercise(int exerciseIndex) {
     final session = activeSession.value;
     if (session == null || exerciseIndex >= session.exercises.length) return;

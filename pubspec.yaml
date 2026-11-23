@@ -74,12 +74,19 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/
     - assets/IM1.jpeg
     - assets/IM2.jpeg
     - assets/IM3.jpeg
     - assets/IM4.jpeg
     - assets/IM5.jpeg
     - assets/logo.png
+    - assets/splash_athlete.png
+    - assets/bench_press_chest.png
+    - assets/back_deadlift.png
+    - assets/squat_legs.png
+    - assets/shoulders_arms.png
+    - assets/athlete_onboarding.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
