@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../core/services/supabase_service.dart';
 import 'app_routes.dart';
 
 // Splash
@@ -42,6 +44,19 @@ import '../modules/profile/controllers/profile_controller.dart';
 import '../modules/reminders/controllers/reminder_controller.dart';
 import '../modules/reminders/views/reminder_view.dart';
 
+class AuthMiddleware extends GetMiddleware {
+  @override
+  int? get priority => 1;
+
+  @override
+  RouteSettings? redirect(String? route) {
+    if (!SupabaseService().isLoggedInSync) {
+      return const RouteSettings(name: AppRoutes.login);
+    }
+    return null;
+  }
+}
+
 class AppPages {
   static const initial = AppRoutes.splash;
 
@@ -70,6 +85,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.dashboard,
       page: () => const DashboardView(),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.put<DashboardController>(DashboardController());
         Get.put<WorkoutController>(WorkoutController());
@@ -82,6 +98,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.planManagement,
       page: () => const PlanManagementView(),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),
@@ -89,6 +106,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.planDetail,
       page: () => PlanDetailView(initialRoutine: Get.arguments is WorkoutRoutine ? Get.arguments as WorkoutRoutine : null),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),
@@ -96,6 +114,7 @@ class AppPages {
     GetPage(
       name: '/PlanDetailView',
       page: () => PlanDetailView(initialRoutine: Get.arguments is WorkoutRoutine ? Get.arguments as WorkoutRoutine : null),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),
@@ -103,6 +122,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.routineDetail,
       page: () => PlanBuilderView(initialRoutine: Get.arguments is WorkoutRoutine ? Get.arguments as WorkoutRoutine : null),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),
@@ -110,6 +130,7 @@ class AppPages {
     GetPage(
       name: '/PlanBuilderView',
       page: () => PlanBuilderView(initialRoutine: Get.arguments is WorkoutRoutine ? Get.arguments as WorkoutRoutine : null),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),
@@ -117,6 +138,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.activeWorkout,
       page: () => const ActiveWorkoutView(),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),
@@ -124,6 +146,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.workoutSummary,
       page: () => const WorkoutSummaryView(),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),
@@ -131,6 +154,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.workoutHistory,
       page: () => const WorkoutHistoryView(),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<WorkoutController>(() => WorkoutController(), fenix: true);
       }),
@@ -138,6 +162,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.aiFoodAnalysis,
       page: () => const AiFoodAnalysisView(),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<AiAssistantController>(() => AiAssistantController(), fenix: true);
       }),
@@ -145,6 +170,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.aiPhotoAnalysis,
       page: () => const AiPhotoAnalysisView(),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<AiAssistantController>(() => AiAssistantController(), fenix: true);
       }),
@@ -152,6 +178,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.reminders,
       page: () => const ReminderView(),
+      middlewares: [AuthMiddleware()],
       binding: BindingsBuilder(() {
         Get.lazyPut<ReminderController>(() => ReminderController(), fenix: true);
       }),

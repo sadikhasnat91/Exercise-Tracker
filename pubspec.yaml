@@ -46,6 +46,7 @@ dependencies:
   timezone: ^0.10.0
   get: ^4.7.3
   supabase_flutter: ^2.18.3
+  flutter_dotenv: ^5.2.1
   http: ^1.6.0
   uuid: ^4.6.0
 
@@ -74,6 +75,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - .env
     - assets/
     - assets/IM1.jpeg
     - assets/IM2.jpeg

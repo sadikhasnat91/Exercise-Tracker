@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../config/supabase_config.dart';
+import 'local_storage_service.dart';
 import '../../data/models/user_profile_model.dart';
 import '../../data/models/fitness_goal_model.dart';
 import '../../data/models/exercise_model.dart';
@@ -18,6 +19,13 @@ import '../../data/models/nutrition_model.dart';
 import '../../data/models/reminder_model.dart';
 import '../../data/models/ai_chat_model.dart';
 
+class EmailVerificationRequiredException implements Exception {
+  final String message;
+  EmailVerificationRequiredException(this.message);
+  @override
+  String toString() => message;
+}
+
 class SupabaseService {
   static final SupabaseService _instance = SupabaseService._internal();
   factory SupabaseService() => _instance;
@@ -26,6 +34,9 @@ class SupabaseService {
   SupabaseClient? _client;
   bool _isInitialized = false;
   final _uuid = const Uuid();
+  final _local = LocalStorageService();
+
+  LocalStorageService get localStorage => _local;
 
   bool get isConnected => _isInitialized && _client != null && SupabaseConfig.isConfigured;
   SupabaseClient get client {
@@ -42,18 +53,46 @@ class SupabaseService {
     return 'local-user-id';
   }
 
+  bool get isLoggedInSync {
+    if (isConnected) {
+      return _client?.auth.currentSession != null;
+    }
+    return _local.getLoggedInSync();
+  }
+
   Future<void> init() async {
     if (_isInitialized) return;
+    await _local.init();
 
     if (SupabaseConfig.isConfigured) {
       try {
         await Supabase.initialize(
           url: SupabaseConfig.supabaseUrl,
-          // ignore: deprecated_member_use
           anonKey: SupabaseConfig.supabaseAnonKey,
         );
         _client = Supabase.instance.client;
         _isInitialized = true;
+
+        // Listen to Supabase auth state changes (session restore, refresh, sign out)
+        _client!.auth.onAuthStateChange.listen((data) async {
+          final event = data.event;
+          final session = data.session;
+          if (event == AuthChangeEvent.signedIn || event == AuthChangeEvent.tokenRefreshed) {
+            if (session != null) {
+              await _local.setLoggedIn(true, userId: session.user.id);
+              await syncPendingOperations();
+            }
+          } else if (event == AuthChangeEvent.signedOut) {
+            await _local.clearUserSessionCache();
+          }
+        });
+
+        // If already logged in on startup, sync any pending offline changes
+        if (_client!.auth.currentSession != null) {
+          await _local.setLoggedIn(true, userId: _client!.auth.currentUser?.id);
+          await syncPendingOperations();
+        }
+
         debugPrint('Supabase initialized successfully.');
         return;
       } catch (e) {
@@ -82,6 +121,12 @@ class SupabaseService {
           data: {'full_name': fullName},
         );
         if (res.user != null) {
+          if (res.session == null) {
+            throw EmailVerificationRequiredException(
+              'Account created! Please check $email to verify your email address before signing in.',
+            );
+          }
+          await _local.setLoggedIn(true, userId: res.user!.id);
           final profile = UserProfile(
             id: res.user!.id,
             email: email,
@@ -121,6 +166,8 @@ class SupabaseService {
           password: password,
         );
         if (res.user != null) {
+          await _local.setLoggedIn(true, userId: res.user!.id);
+          await syncPendingOperations();
           return await getProfile();
         }
       } catch (e) {
@@ -180,8 +227,7 @@ class SupabaseService {
         debugPrint('Supabase signOut error: $e');
       }
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('is_logged_in', false);
+    await _local.clearUserSessionCache();
   }
 
   Future<bool> isLoggedIn() async {
@@ -235,15 +281,25 @@ class SupabaseService {
   }
 
   Future<void> updateProfile(UserProfile profile) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('local_user_profile', jsonEncode(profile.toJson()));
+
     if (isConnected) {
       try {
         await client.from('profiles').upsert(profile.toJson());
+        await _local.markSyncedNow();
       } catch (e) {
-        debugPrint('Error updating profile in Supabase: $e');
+        debugPrint('Error updating profile in Supabase, queued for sync: $e');
+        await _local.enqueuePendingSync(PendingSyncOp(
+          id: profile.id,
+          userId: profile.id,
+          entityType: 'profile',
+          action: 'upsert',
+          payload: profile.toJson(),
+          createdAt: DateTime.now(),
+        ));
       }
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('local_user_profile', jsonEncode(profile.toJson()));
   }
 
   // ==========================================
@@ -286,15 +342,25 @@ class SupabaseService {
   }
 
   Future<void> updateGoal(FitnessGoal goal) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('local_fitness_goal', jsonEncode(goal.toJson()));
+
     if (isConnected) {
       try {
         await client.from('fitness_goals').upsert(goal.toJson());
+        await _local.markSyncedNow();
       } catch (e) {
-        debugPrint('Error updating goal in Supabase: $e');
+        debugPrint('Error updating goal in Supabase, queued for sync: $e');
+        await _local.enqueuePendingSync(PendingSyncOp(
+          id: goal.id,
+          userId: goal.userId,
+          entityType: 'goal',
+          action: 'upsert',
+          payload: goal.toJson(),
+          createdAt: DateTime.now(),
+        ));
       }
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('local_fitness_goal', jsonEncode(goal.toJson()));
   }
 
   // ==========================================
@@ -934,8 +1000,17 @@ class SupabaseService {
     if (isConnected) {
       try {
         await client.from('body_weight_logs').upsert(entry.toJson());
+        await _local.markSyncedNow();
       } catch (e) {
-        debugPrint('Error logging weight to Supabase: $e');
+        debugPrint('Error logging weight to Supabase, queued for sync: $e');
+        await _local.enqueuePendingSync(PendingSyncOp(
+          id: entry.id,
+          userId: uid,
+          entityType: 'weight',
+          action: 'upsert',
+          payload: entry.toJson(),
+          createdAt: DateTime.now(),
+        ));
       }
     }
 
@@ -1246,8 +1321,17 @@ class SupabaseService {
     if (isConnected) {
       try {
         await client.from('gym_reminders').upsert(reminder.toJson());
+        await _local.markSyncedNow();
       } catch (e) {
-        debugPrint('Error saving reminder in Supabase: $e');
+        debugPrint('Error saving reminder in Supabase, queued for sync: $e');
+        await _local.enqueuePendingSync(PendingSyncOp(
+          id: reminder.id,
+          userId: reminder.userId,
+          entityType: 'reminder',
+          action: 'upsert',
+          payload: reminder.toJson(),
+          createdAt: DateTime.now(),
+        ));
       }
     }
 
@@ -1329,6 +1413,97 @@ class SupabaseService {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('local_ai_chat');
+  }
+
+  // ==========================================
+  // CLOUD <-> LOCAL SYNCHRONIZATION ENGINE
+  // ==========================================
+  Future<int> syncPendingOperations() async {
+    if (!isConnected || _client?.auth.currentSession == null) return 0;
+    if (_local.isSyncing.value) return 0;
+
+    final pending = await _local.getPendingSyncOps();
+    if (pending.isEmpty) {
+      await _local.markSyncedNow();
+      return 0;
+    }
+
+    _local.isSyncing.value = true;
+    int syncedCount = 0;
+    final remaining = <PendingSyncOp>[];
+    final activeUid = _client!.auth.currentUser!.id;
+
+    try {
+      for (final op in pending) {
+        try {
+          final payload = Map<String, dynamic>.from(op.payload);
+          // Re-bind user_id if created while offline
+          if (payload.containsKey('user_id')) {
+            payload['user_id'] = activeUid;
+          }
+          if (op.entityType == 'profile' && payload.containsKey('id')) {
+            payload['id'] = activeUid;
+          }
+
+          switch (op.entityType) {
+            case 'profile':
+              await client.from('profiles').upsert(payload);
+              break;
+            case 'goal':
+              await client.from('fitness_goals').upsert(payload);
+              break;
+            case 'weight':
+              if (op.action == 'delete') {
+                await client.from('body_weight_logs').delete().eq('id', op.id);
+              } else {
+                await client.from('body_weight_logs').upsert(payload);
+              }
+              break;
+            case 'reminder':
+              if (op.action == 'delete') {
+                await client.from('gym_reminders').delete().eq('id', op.id);
+              } else {
+                await client.from('gym_reminders').upsert(payload);
+              }
+              break;
+            case 'routine':
+              if (op.action == 'delete') {
+                await client.from('workout_routines').delete().eq('id', op.id);
+              } else {
+                await client.from('workout_routines').upsert(payload);
+              }
+              break;
+            case 'session':
+              if (op.action == 'delete') {
+                await client.from('workout_sessions').delete().eq('id', op.id);
+              } else {
+                await client.from('workout_sessions').upsert(payload);
+              }
+              break;
+            case 'food':
+              if (op.action == 'delete') {
+                await client.from('food_entries').delete().eq('id', op.id);
+              } else {
+                await client.from('food_entries').upsert(payload);
+              }
+              break;
+          }
+          syncedCount++;
+        } catch (e) {
+          debugPrint('Pending sync op failed (${op.entityType}:${op.id}): $e');
+          remaining.add(op);
+        }
+      }
+
+      await _local.replacePendingSyncOps(remaining);
+      if (remaining.isEmpty) {
+        await _local.markSyncedNow();
+      }
+    } finally {
+      _local.isSyncing.value = false;
+    }
+
+    return syncedCount;
   }
 }
 

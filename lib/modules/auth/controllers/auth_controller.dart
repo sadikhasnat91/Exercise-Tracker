@@ -64,6 +64,16 @@ class AuthController extends GetxController {
       final profile = await _supabase.signIn(email: email, password: password);
       currentUser.value = profile;
       Get.offAllNamed(AppRoutes.dashboard);
+    } on EmailVerificationRequiredException catch (e) {
+      Get.snackbar(
+        'Verify Your Email ✉️',
+        e.message,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.withValues(alpha: 0.9),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 6),
+      );
+      Get.offAllNamed(AppRoutes.login);
     } catch (e) {
       Get.snackbar(
         'Login Failed',
@@ -124,6 +134,16 @@ class AuthController extends GetxController {
       );
       currentUser.value = profile;
       Get.offAllNamed(AppRoutes.dashboard);
+    } on EmailVerificationRequiredException catch (e) {
+      Get.snackbar(
+        'Verify Your Email ✉️',
+        e.message,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.withValues(alpha: 0.9),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 6),
+      );
+      Get.offAllNamed(AppRoutes.login);
     } catch (e) {
       Get.snackbar(
         'Registration Failed',

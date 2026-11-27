@@ -1,31 +1,34 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 class SupabaseConfig {
-  // Replace these with your actual Supabase project credentials or pass via --dart-define
-  static const String supabaseUrl = String.fromEnvironment(
-    'SUPABASE_URL',
-    defaultValue: 'https://placeholder.supabase.co',
-  );
+  static String get supabaseUrl {
+    const fromEnv = String.fromEnvironment('SUPABASE_URL');
+    if (fromEnv.isNotEmpty) return fromEnv;
+    return dotenv.env['SUPABASE_URL']?.trim() ?? '';
+  }
 
-  static const String supabaseAnonKey = String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
-    defaultValue: 'placeholder-anon-key',
-  );
+  static String get supabaseAnonKey {
+    const fromEnv = String.fromEnvironment('SUPABASE_ANON_KEY');
+    if (fromEnv.isNotEmpty) return fromEnv;
+    return dotenv.env['SUPABASE_ANON_KEY']?.trim() ?? '';
+  }
 
-  // Optional Supabase Edge Function URL for secure AI proxy
-  static const String aiEdgeFunctionUrl = String.fromEnvironment(
-    'AI_EDGE_FUNCTION_URL',
-    defaultValue: '',
-  );
+  static String get aiEdgeFunctionUrl {
+    const fromEnv = String.fromEnvironment('AI_EDGE_FUNCTION_URL');
+    if (fromEnv.isNotEmpty) return fromEnv;
+    return dotenv.env['AI_EDGE_FUNCTION_URL']?.trim() ?? '';
+  }
 
-  // Optional Direct AI API Key (e.g. Gemini / OpenAI proxy) stored securely or via environment
-  static const String aiApiKey = String.fromEnvironment(
-    'AI_API_KEY',
-    defaultValue: '',
-  );
+  static String get aiApiKey {
+    const fromEnv = String.fromEnvironment('AI_API_KEY');
+    if (fromEnv.isNotEmpty) return fromEnv;
+    return dotenv.env['AI_API_KEY']?.trim() ?? '';
+  }
 
   static bool get isConfigured =>
-      supabaseUrl != 'https://placeholder.supabase.co' &&
-      supabaseAnonKey != 'placeholder-anon-key' &&
       supabaseUrl.isNotEmpty &&
-      supabaseAnonKey.isNotEmpty;
+      supabaseAnonKey.isNotEmpty &&
+      supabaseUrl != 'your_supabase_project_url' &&
+      supabaseAnonKey != 'your_supabase_publishable_or_anon_key' &&
+      !supabaseUrl.contains('placeholder');
 }
-

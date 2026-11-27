@@ -114,44 +114,79 @@ class ProfileView extends GetView<ProfileController> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Supabase Sync Status Card
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.card,
+                  // Supabase Sync Status Card (Live Dual-Database Sync Indicator)
+                  Obx(() {
+                    final local = SupabaseService().localStorage;
+                    final pending = local.pendingCount.value;
+                    final syncing = local.isSyncing.value;
+                    return InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.borderLight),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          isConnected ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
-                          color: isConnected ? AppColors.emerald : AppColors.amber,
-                          size: 22,
+                      onTap: () async {
+                        final count = await SupabaseService().syncPendingOperations();
+                        Get.snackbar(
+                          'Cloud Sync',
+                          count > 0
+                              ? 'Synchronized $count pending changes to Supabase.'
+                              : (isConnected ? 'All local & cloud records are up to date.' : 'Running in offline cache mode.'),
+                          snackPosition: SnackPosition.BOTTOM,
+                          backgroundColor: Colors.green.withValues(alpha: 0.85),
+                          colorText: Colors.white,
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.borderLight),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isConnected ? 'Supabase PostgreSQL Cloud Synced' : 'Offline / Local Persistence Mode',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: isConnected ? AppColors.emerald : AppColors.amber,
-                                ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              syncing
+                                  ? Icons.sync_rounded
+                                  : isConnected
+                                      ? Icons.cloud_done_rounded
+                                      : Icons.cloud_off_rounded,
+                              color: pending > 0
+                                  ? AppColors.amber
+                                  : (isConnected ? AppColors.emerald : AppColors.amber),
+                              size: 22,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    syncing
+                                        ? 'Synchronizing with Supabase...'
+                                        : isConnected
+                                            ? (pending > 0 ? 'Supabase Connected ($pending pending)' : 'Supabase PostgreSQL Cloud Synced')
+                                            : 'Offline / Local Persistence Mode',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: pending > 0 ? AppColors.amber : (isConnected ? AppColors.emerald : AppColors.amber),
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    isConnected
+                                        ? 'Tap to sync • Local cache + Cloud RLS active'
+                                        : 'Data is saved permanently on device storage',
+                                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
                               ),
-                              Text(
-                                isConnected ? 'Workouts, nutrition & AI logs backed up in real time' : 'Data is saved permanently on device storage',
-                                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-                              ),
-                            ],
-                          ),
+                            ),
+                            const Icon(Icons.refresh_rounded, size: 18, color: AppColors.textMuted),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  }),
                   const SizedBox(height: 16),
 
                   // Primary Goal Selection Card
