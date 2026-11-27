@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -82,20 +84,27 @@ class AiPhotoAnalysisView extends GetView<AiAssistantController> {
 
                     // Image Preview or Placeholder
                     Obx(() {
+                      final bytes = controller.selectedPhotoBytes.value;
                       final file = controller.selectedPhotoFile.value;
-                      if (file != null) {
+                      if (bytes != null || file != null) {
                         return ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: Stack(
                             alignment: Alignment.topRight,
                             children: [
-                              Image.file(file, height: 260, width: double.infinity, fit: BoxFit.cover),
+                              if (bytes != null)
+                                Image.memory(bytes, height: 260, width: double.infinity, fit: BoxFit.cover)
+                              else if (file != null && !kIsWeb)
+                                Image.file(file, height: 260, width: double.infinity, fit: BoxFit.cover),
                               IconButton(
                                 icon: const CircleAvatar(
                                   backgroundColor: Colors.black87,
                                   child: Icon(Icons.close, color: Colors.white, size: 18),
                                 ),
-                                onPressed: () => controller.selectedPhotoFile.value = null,
+                                onPressed: () {
+                                  controller.selectedPhotoBytes.value = null;
+                                  controller.selectedPhotoFile.value = null;
+                                },
                               ),
                             ],
                           ),
@@ -367,9 +376,15 @@ class AiPhotoAnalysisView extends GetView<AiAssistantController> {
           Expanded(
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-              child: isLocal
-                  ? Image.file(File(p.photoUrl), fit: BoxFit.cover, errorBuilder: (ctx, err, stack) => const ColoredBox(color: AppColors.cardSolidLight))
-                  : Image.network(p.photoUrl, fit: BoxFit.cover, errorBuilder: (ctx, err, stack) => const ColoredBox(color: AppColors.cardSolidLight)),
+              child: p.photoUrl.startsWith('data:image')
+                  ? Image.memory(
+                      base64Decode(p.photoUrl.split(',').last),
+                      fit: BoxFit.cover,
+                      errorBuilder: (ctx, err, stack) => const ColoredBox(color: AppColors.cardSolidLight),
+                    )
+                  : isLocal && !kIsWeb
+                      ? Image.file(File(p.photoUrl), fit: BoxFit.cover, errorBuilder: (ctx, err, stack) => const ColoredBox(color: AppColors.cardSolidLight))
+                      : Image.network(p.photoUrl, fit: BoxFit.cover, errorBuilder: (ctx, err, stack) => const ColoredBox(color: AppColors.cardSolidLight)),
             ),
           ),
           Padding(

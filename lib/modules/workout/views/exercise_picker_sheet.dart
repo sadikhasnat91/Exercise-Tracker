@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/muscle_anatomy_service.dart';
 import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/exercise_anatomy_detail_sheet.dart';
+import '../../../core/widgets/three_d_muscle_anatomy_viewer.dart';
 import '../../../data/models/exercise_model.dart';
 import '../controllers/workout_controller.dart';
 
@@ -249,7 +252,23 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
                           ),
                         ],
                       ),
-                      trailing: const Icon(Icons.add_circle_outline_rounded, color: AppColors.accentLight, size: 22),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Inspect 3D Muscle Activation',
+                            icon: const Icon(Icons.accessibility_new_rounded, color: AppColors.cyan, size: 20),
+                            onPressed: () {
+                              ExerciseAnatomyDetailSheet.show(
+                                context,
+                                exerciseName: ex.name,
+                                targetMuscle: ex.targetMuscle,
+                              );
+                            },
+                          ),
+                          const Icon(Icons.add_circle_outline_rounded, color: AppColors.accentLight, size: 22),
+                        ],
+                      ),
                       onTap: () {
                         widget.onExerciseSelected(ex);
                         Get.back();
@@ -302,102 +321,196 @@ class _ExercisePickerSheetState extends State<ExercisePickerSheet> {
   void _showCreateCustomExerciseDialog(BuildContext context, {String? initialName}) {
     final nameCtrl = TextEditingController(text: initialName ?? '');
     String selectedMuscle = 'Chest';
+    final List<String> selectedSecondary = [];
     String selectedEquip = 'Barbell';
 
+    final secondaryOptions = [
+      'Front Delts',
+      'Side Delts',
+      'Triceps',
+      'Biceps',
+      'Forearms',
+      'Upper Back',
+      'Lats',
+      'Traps',
+      'Lower Back',
+      'Abs',
+      'Quads',
+      'Hamstrings',
+      'Glutes',
+      'Calves',
+    ];
+
     Get.dialog(
-      Dialog(
-        backgroundColor: AppColors.cardSolid,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-              const Text(
-                'Create Custom Exercise',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: nameCtrl,
-                autofocus: true,
-                style: const TextStyle(color: AppColors.textPrimary),
-                decoration: InputDecoration(
-                  labelText: 'Exercise Name',
-                  hintText: 'e.g. Incline Smith Machine Press',
-                  filled: true,
-                  fillColor: AppColors.cardSolidLight,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                initialValue: selectedMuscle,
-                dropdownColor: AppColors.cardSolid,
-                style: const TextStyle(color: AppColors.textPrimary),
-                decoration: InputDecoration(
-                  labelText: 'Muscle Group',
-                  filled: true,
-                  fillColor: AppColors.cardSolidLight,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                items: ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Abs', 'Cardio'].map((m) {
-                  return DropdownMenuItem(value: m, child: Text(m));
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) selectedMuscle = val;
-                },
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                initialValue: selectedEquip,
-                dropdownColor: AppColors.cardSolid,
-                style: const TextStyle(color: AppColors.textPrimary),
-                decoration: InputDecoration(
-                  labelText: 'Equipment',
-                  filled: true,
-                  fillColor: AppColors.cardSolidLight,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                items: ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight'].map((eq) {
-                  return DropdownMenuItem(value: eq, child: Text(eq));
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) selectedEquip = val;
-                },
-              ),
-              const SizedBox(height: 20),
-              CustomButton(
-                text: 'ADD EXERCISE',
-                onPressed: () {
-                  final name = nameCtrl.text.trim();
-                  if (name.isEmpty) return;
+      StatefulBuilder(
+        builder: (context, setDlgState) {
+          final liveName = nameCtrl.text.trim().isNotEmpty ? nameCtrl.text.trim() : selectedMuscle;
+          final liveMapping = MuscleAnatomyService.registerCustomExercise(
+            exerciseName: liveName,
+            primaryMuscleLabel: selectedMuscle,
+            secondaryMuscleLabels: selectedSecondary,
+          );
 
-                  final newEx = ExerciseModel(
-                    id: const Uuid().v4(),
-                    name: name,
-                    targetMuscle: selectedMuscle,
-                    equipment: selectedEquip,
-                    isCustom: true,
-                  );
+          return Dialog(
+            backgroundColor: AppColors.cardSolid,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Create Custom Exercise',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: nameCtrl,
+                        autofocus: true,
+                        onChanged: (_) => setDlgState(() {}),
+                        style: const TextStyle(color: AppColors.textPrimary),
+                        decoration: InputDecoration(
+                          labelText: 'Exercise Name',
+                          hintText: 'e.g. Incline Smith Machine Press',
+                          filled: true,
+                          fillColor: AppColors.cardSolidLight,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: selectedMuscle,
+                              dropdownColor: AppColors.cardSolid,
+                              style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+                              decoration: InputDecoration(
+                                labelText: 'Primary Muscle',
+                                filled: true,
+                                fillColor: AppColors.cardSolidLight,
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              items: ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Abs', 'Glutes', 'Calves'].map((m) {
+                                return DropdownMenuItem(value: m, child: Text(m));
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) setDlgState(() => selectedMuscle = val);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: selectedEquip,
+                              dropdownColor: AppColors.cardSolid,
+                              style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+                              decoration: InputDecoration(
+                                labelText: 'Equipment',
+                                filled: true,
+                                fillColor: AppColors.cardSolidLight,
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              items: ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight'].map((eq) {
+                                return DropdownMenuItem(value: eq, child: Text(eq));
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) setDlgState(() => selectedEquip = val);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Secondary Muscles (Optional)',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.cyan, letterSpacing: 0.5),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: secondaryOptions.map((sec) {
+                          final isSel = selectedSecondary.contains(sec);
+                          return FilterChip(
+                            label: Text(sec, style: TextStyle(fontSize: 10.5, color: isSel ? Colors.black : AppColors.textSecondary, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
+                            selected: isSel,
+                            selectedColor: AppColors.cyan,
+                            backgroundColor: AppColors.cardSolidLight,
+                            checkmarkColor: Colors.black,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (val) {
+                              setDlgState(() {
+                                if (val) {
+                                  selectedSecondary.add(sec);
+                                } else {
+                                  selectedSecondary.remove(sec);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Live 3D Muscle Activation Preview',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.accent, letterSpacing: 0.5),
+                      ),
+                      const SizedBox(height: 6),
+                      ThreeDMuscleAnatomyViewer(
+                        mapping: liveMapping,
+                        height: 210,
+                      ),
+                      const SizedBox(height: 16),
+                      CustomButton(
+                        text: 'ADD CUSTOM EXERCISE',
+                        onPressed: () {
+                          final name = nameCtrl.text.trim();
+                          if (name.isEmpty) {
+                            Get.snackbar(
+                              'Required',
+                              'Please enter an exercise name.',
+                              snackPosition: SnackPosition.BOTTOM,
+                              backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+                              colorText: Colors.white,
+                            );
+                            return;
+                          }
 
-                  controller.addCustomExercise(newEx);
-                  Get.back(); // close dialog
-                  widget.onExerciseSelected(newEx);
-                  Get.back(); // close sheet
-                },
-                height: 46,
+                          MuscleAnatomyService.registerCustomExercise(
+                            exerciseName: name,
+                            primaryMuscleLabel: selectedMuscle,
+                            secondaryMuscleLabels: selectedSecondary,
+                          );
+
+                          final newEx = ExerciseModel(
+                            id: const Uuid().v4(),
+                            name: name,
+                            targetMuscle: selectedMuscle,
+                            secondaryMuscles: List<String>.from(selectedSecondary),
+                            equipment: selectedEquip,
+                            isCustom: true,
+                          );
+
+                          controller.addCustomExercise(newEx);
+                          Get.back(); // close dialog
+                          widget.onExerciseSelected(newEx);
+                          Get.back(); // close sheet
+                        },
+                        height: 46,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
-    ),
-  ),
-);
+    );
   }
 }

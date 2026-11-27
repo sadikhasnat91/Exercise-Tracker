@@ -74,6 +74,41 @@ class RegisterView extends GetView<AuthController> {
                         ),
                       ),
 
+                      // Athletic Brand Logo Emblem
+                      Center(
+                        child: Container(
+                          width: 68,
+                          height: 68,
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10131E),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: AppColors.cyan.withValues(alpha: 0.65),
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.cyan.withValues(alpha: 0.25),
+                                blurRadius: 18,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(15),
+                            child: Image.asset(
+                              'assets/logo.png',
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Center(
+                                child: Icon(Icons.fitness_center_rounded, color: AppColors.cyan, size: 28),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
                       // Top Athlete Badge
                       Center(
                         child: Container(

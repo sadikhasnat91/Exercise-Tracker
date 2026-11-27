@@ -58,6 +58,41 @@ class LoginView extends GetView<AuthController> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Athletic Brand Logo Emblem
+                      Center(
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10131E),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: AppColors.accent.withValues(alpha: 0.65),
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.accent.withValues(alpha: 0.25),
+                                blurRadius: 20,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(17),
+                            child: Image.asset(
+                              'assets/logo.png',
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Center(
+                                child: Icon(Icons.fitness_center_rounded, color: AppColors.accent, size: 32),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
                       // Athletic Top Badge
                       Center(
                         child: Container(
@@ -365,15 +400,11 @@ class LoginView extends GetView<AuthController> {
                       foregroundColor: const Color(0xFF0C0D12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
-                    onPressed: () {
-                      Get.back();
-                      Get.snackbar(
-                        'Recovery Link Sent',
-                        'Password reset instructions dispatched to ${emailResetCtrl.text}.',
-                        snackPosition: SnackPosition.BOTTOM,
-                        backgroundColor: AppColors.cardSolidLight,
-                        colorText: AppColors.accent,
-                      );
+                    onPressed: () async {
+                      final ok = await controller.resetPassword(emailResetCtrl.text);
+                      if (ok) {
+                        Get.back();
+                      }
                     },
                     child: const Text('Send Reset Link', style: TextStyle(fontWeight: FontWeight.bold)),
                   ),

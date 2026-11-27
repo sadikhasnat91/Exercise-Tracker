@@ -401,6 +401,19 @@ class _WorkoutHistoryViewState extends State<WorkoutHistoryView> {
                 ),
               );
             }),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.coral,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                ),
+                onPressed: () => controller.deleteWorkoutSession(session.id),
+                icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                label: const Text('Delete Session', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              ),
+            ),
           ],
         ),
       ),

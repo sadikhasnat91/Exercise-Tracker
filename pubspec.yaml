@@ -81,6 +81,7 @@ flutter:
     - assets/IM4.jpeg
     - assets/IM5.jpeg
     - assets/logo.png
+    - assets/app_logo.jpg
     - assets/splash_athlete.png
     - assets/bench_press_chest.png
     - assets/back_deadlift.png

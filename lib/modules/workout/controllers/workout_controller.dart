@@ -7,6 +7,7 @@ import '../../../data/models/workout_routine_model.dart';
 import '../../../data/models/workout_session_model.dart';
 import '../../../data/models/exercise_model.dart';
 import '../../../routes/app_routes.dart';
+import '../../progress/controllers/progress_controller.dart';
 
 class ExerciseOverloadAnalysis {
   final String exerciseName;
@@ -776,10 +777,28 @@ class WorkoutController extends GetxController {
     await _supabase.saveWorkoutSession(completedSession);
     activeSession.value = null;
     await loadWorkoutData();
+    if (Get.isRegistered<ProgressController>()) {
+      Get.find<ProgressController>().loadProgressData();
+    }
 
     // Navigate to completion summary
     Get.offNamed(AppRoutes.activeWorkout); // pop active workout
     Get.toNamed(AppRoutes.workoutHistory); // or summary dialog
+  }
+
+  Future<void> deleteWorkoutSession(String sessionId) async {
+    await _supabase.deleteWorkoutSession(sessionId);
+    await loadWorkoutData();
+    if (Get.isRegistered<ProgressController>()) {
+      Get.find<ProgressController>().loadProgressData();
+    }
+    Get.snackbar(
+      'Session Deleted',
+      'Workout session removed from history.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+      colorText: Colors.white,
+    );
   }
 
   @override

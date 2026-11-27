@@ -583,8 +583,27 @@ class NutritionView extends GetView<NutritionController> {
                 icon: Icons.check_circle_outline,
                 onPressed: () {
                   final name = foodNameCtrl.text.trim();
-                  if (name.isEmpty) return;
-                  final cal = double.tryParse(calCtrl.text) ?? 0.0;
+                  if (name.isEmpty) {
+                    Get.snackbar(
+                      'Required Field',
+                      'Please enter the food or meal name.',
+                      snackPosition: SnackPosition.BOTTOM,
+                      backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+                      colorText: Colors.white,
+                    );
+                    return;
+                  }
+                  final cal = double.tryParse(calCtrl.text);
+                  if (cal == null || cal < 0) {
+                    Get.snackbar(
+                      'Invalid Calories',
+                      'Please enter a valid calorie amount.',
+                      snackPosition: SnackPosition.BOTTOM,
+                      backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+                      colorText: Colors.white,
+                    );
+                    return;
+                  }
                   final p = double.tryParse(proteinCtrl.text) ?? 0.0;
                   final c = double.tryParse(carbsCtrl.text) ?? 0.0;
                   final f = double.tryParse(fatCtrl.text) ?? 0.0;
@@ -592,11 +611,11 @@ class NutritionView extends GetView<NutritionController> {
                   controller.addFood(
                     foodName: name,
                     mealType: mealType,
-                    servingSize: servingCtrl.text.trim(),
+                    servingSize: servingCtrl.text.trim().isEmpty ? '1 serving' : servingCtrl.text.trim(),
                     calories: cal,
-                    protein: p,
-                    carbs: c,
-                    fat: f,
+                    protein: p < 0 ? 0 : p,
+                    carbs: c < 0 ? 0 : c,
+                    fat: f < 0 ? 0 : f,
                   );
                   Get.back();
                 },

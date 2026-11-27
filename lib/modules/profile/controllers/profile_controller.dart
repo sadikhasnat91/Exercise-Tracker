@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../data/models/user_profile_model.dart';
 import '../../../data/models/fitness_goal_model.dart';
+import '../../../data/models/body_weight_model.dart';
+import '../../progress/controllers/progress_controller.dart';
 import '../../../routes/app_routes.dart';
 
 class ProfileController extends GetxController {
@@ -10,6 +12,7 @@ class ProfileController extends GetxController {
 
   final profile = Rxn<UserProfile>();
   final goal = Rxn<FitnessGoal>();
+  final weightLogs = <BodyWeightLog>[].obs;
   final isLoading = false.obs;
 
   @override
@@ -23,6 +26,7 @@ class ProfileController extends GetxController {
       isLoading.value = true;
       profile.value = await _supabase.getProfile();
       goal.value = await _supabase.getGoal();
+      weightLogs.value = await _supabase.getBodyWeightLogs();
     } catch (e) {
       debugPrint('Error loading profile: $e');
     } finally {
@@ -86,9 +90,40 @@ class ProfileController extends GetxController {
 
     await _supabase.updateProfile(updated);
     profile.value = updated;
+
+    // Log body weight entry so the weight graph gets updated immediately
+    if (currentWeight > 0) {
+      await _supabase.logBodyWeight(currentWeight, DateTime.now(), 'Updated via Profile Metrics');
+      weightLogs.value = await _supabase.getBodyWeightLogs();
+      if (Get.isRegistered<ProgressController>()) {
+        Get.find<ProgressController>().loadProgressData();
+      }
+    }
+
     Get.snackbar(
-      'Profile Updated',
-      'Your physical metrics have been updated.',
+      'Profile Updated ⚡',
+      'Physical metrics & weight trend updated.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.green.withValues(alpha: 0.85),
+      colorText: Colors.white,
+    );
+  }
+
+  Future<void> logNewWeight(double weight, DateTime date, String? notes) async {
+    await _supabase.logBodyWeight(weight, date, notes);
+    final p = profile.value;
+    if (p != null) {
+      final updated = p.copyWith(currentWeight: weight);
+      await _supabase.updateProfile(updated);
+      profile.value = updated;
+    }
+    weightLogs.value = await _supabase.getBodyWeightLogs();
+    if (Get.isRegistered<ProgressController>()) {
+      Get.find<ProgressController>().loadProgressData();
+    }
+    Get.snackbar(
+      'Weight Logged ⚖️',
+      'Body weight entry recorded in trend graph.',
       snackPosition: SnackPosition.BOTTOM,
       backgroundColor: Colors.green.withValues(alpha: 0.85),
       colorText: Colors.white,

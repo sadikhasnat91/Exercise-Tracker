@@ -48,6 +48,17 @@ class AuthController extends GetxController {
       return;
     }
 
+    if (!GetUtils.isEmail(email)) {
+      Get.snackbar(
+        'Invalid Email',
+        'Please enter a valid email address.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.8),
+        colorText: Colors.white,
+      );
+      return;
+    }
+
     try {
       isLoading.value = true;
       final profile = await _supabase.signIn(email: email, password: password);
@@ -75,6 +86,17 @@ class AuthController extends GetxController {
       Get.snackbar(
         'Required Fields',
         'Please fill in all registration fields.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.8),
+        colorText: Colors.white,
+      );
+      return;
+    }
+
+    if (!GetUtils.isEmail(email)) {
+      Get.snackbar(
+        'Invalid Email',
+        'Please enter a valid email address.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.redAccent.withValues(alpha: 0.8),
         colorText: Colors.white,
@@ -112,6 +134,40 @@ class AuthController extends GetxController {
       );
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<bool> resetPassword(String email) async {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty || !GetUtils.isEmail(trimmed)) {
+      Get.snackbar(
+        'Invalid Email',
+        'Please enter a valid registered email address.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+        colorText: Colors.white,
+      );
+      return false;
+    }
+    try {
+      await _supabase.resetPassword(trimmed);
+      Get.snackbar(
+        'Recovery Request Processed',
+        'Password reset instructions dispatched to $trimmed.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.withValues(alpha: 0.85),
+        colorText: Colors.white,
+      );
+      return true;
+    } catch (e) {
+      Get.snackbar(
+        'Reset Failed',
+        e.toString().replaceAll('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+        colorText: Colors.white,
+      );
+      return false;
     }
   }
 

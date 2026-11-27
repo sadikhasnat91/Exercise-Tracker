@@ -31,10 +31,13 @@ class ThreeDMuscleAnatomyViewer extends StatefulWidget {
 }
 
 class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late BodyOrientation _orientation;
   late AnimationController _flipController;
   late Animation<double> _flipAnimation;
+  late AnimationController _pulseController;
+  late TransformationController _zoomController;
+  double _currentScale = 1.0;
   MuscleGroup? _selectedMuscle;
   double _dragStartX = 0.0;
 
@@ -50,6 +53,13 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
       CurvedAnimation(parent: _flipController, curve: Curves.easeInOutCubic),
     );
 
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1300),
+    )..repeat(reverse: true);
+
+    _zoomController = TransformationController();
+
     if (_orientation == BodyOrientation.back) {
       _flipController.value = 1.0;
     }
@@ -58,7 +68,9 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
   @override
   void didUpdateWidget(covariant ThreeDMuscleAnatomyViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.mapping.exerciseName != widget.mapping.exerciseName) {
+    if (oldWidget.mapping.exerciseName != widget.mapping.exerciseName ||
+        oldWidget.mapping.primaryMuscles.length != widget.mapping.primaryMuscles.length ||
+        oldWidget.mapping.secondaryMuscles.length != widget.mapping.secondaryMuscles.length) {
       final newOrientation = widget.mapping.primaryOrientation;
       if (newOrientation != _orientation) {
         _setOrientation(newOrientation);
@@ -70,7 +82,17 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
   @override
   void dispose() {
     _flipController.dispose();
+    _pulseController.dispose();
+    _zoomController.dispose();
     super.dispose();
+  }
+
+  void _setZoom(double targetScale) {
+    final clamped = targetScale.clamp(1.0, 2.6);
+    setState(() {
+      _currentScale = clamped;
+      _zoomController.value = Matrix4.identity()..scale(clamped);
+    });
   }
 
   void _setOrientation(BodyOrientation orientation) {
@@ -129,11 +151,12 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
               ),
             ),
 
-            // 2. 3D Body Canvas with Horizontal Drag to Flip
+            // 2. 3D Body Canvas with Pinch-to-Zoom & Horizontal Drag to Flip
             Positioned.fill(
               child: GestureDetector(
                 onHorizontalDragStart: (details) => _dragStartX = details.localPosition.dx,
                 onHorizontalDragEnd: (details) {
+                  if (_currentScale > 1.05) return;
                   final delta = details.primaryVelocity ?? 0;
                   if (delta > 200 && _orientation == BodyOrientation.back) {
                     _setOrientation(BodyOrientation.front);
@@ -141,37 +164,49 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
                     _setOrientation(BodyOrientation.back);
                   }
                 },
-                child: Center(
-                  child: AnimatedBuilder(
-                    animation: _flipAnimation,
-                    builder: (context, child) {
-                      final angle = _flipAnimation.value * pi;
-                      final isUnder = angle > (pi / 2);
+                child: InteractiveViewer(
+                  transformationController: _zoomController,
+                  minScale: 1.0,
+                  maxScale: 2.6,
+                  panEnabled: _currentScale > 1.05,
+                  onInteractionEnd: (_) {
+                    final s = _zoomController.value.getMaxScaleOnAxis();
+                    if ((s - _currentScale).abs() > 0.02) {
+                      setState(() => _currentScale = s);
+                    }
+                  },
+                  child: Center(
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([_flipAnimation, _pulseController]),
+                      builder: (context, child) {
+                        final angle = _flipAnimation.value * pi;
+                        final isUnder = angle > (pi / 2);
 
-                      return Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0015)
-                          ..rotateY(angle),
-                        child: isUnder
-                            // Back View (rotated back so it doesn't appear mirrored)
-                            ? Transform(
-                                alignment: Alignment.center,
-                                transform: Matrix4.identity()..rotateY(pi),
-                                child: _buildBodyCanvas(
-                                  BodyOrientation.back,
+                        return Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.0015)
+                            ..rotateY(angle),
+                          child: isUnder
+                              // Back View (rotated back so it doesn't appear mirrored)
+                              ? Transform(
+                                  alignment: Alignment.center,
+                                  transform: Matrix4.identity()..rotateY(pi),
+                                  child: _buildBodyCanvas(
+                                    BodyOrientation.back,
+                                    primaryList,
+                                    secondaryList,
+                                  ),
+                                )
+                              // Front View
+                              : _buildBodyCanvas(
+                                  BodyOrientation.front,
                                   primaryList,
                                   secondaryList,
                                 ),
-                              )
-                            // Front View
-                            : _buildBodyCanvas(
-                                BodyOrientation.front,
-                                primaryList,
-                                secondaryList,
-                              ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -262,27 +297,68 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
                       _buildLegendPill('SECONDARY', widget.secondaryColor, secondaryList.isNotEmpty),
                     ],
                   ),
-                  GestureDetector(
-                    onTap: _toggleOrientation,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.borderLight),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Zoom Controls
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppColors.borderLight),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GestureDetector(
+                              onTap: () => _setZoom(_currentScale - 0.4),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 4),
+                                child: Icon(Icons.zoom_out_rounded, size: 13, color: AppColors.textSecondary),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () => _setZoom(1.0),
+                              child: Text(
+                                '${_currentScale.toStringAsFixed(1)}x',
+                                style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () => _setZoom(_currentScale + 0.4),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 4),
+                                child: Icon(Icons.zoom_in_rounded, size: 13, color: AppColors.textSecondary),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(Icons.sync_rounded, size: 12, color: AppColors.textSecondary),
-                          SizedBox(width: 4),
-                          Text(
-                            '3D FLIP',
-                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.textSecondary, letterSpacing: 0.8),
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: _toggleOrientation,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.borderLight),
                           ),
-                        ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Icon(Icons.sync_rounded, size: 12, color: AppColors.textSecondary),
+                              SizedBox(width: 4),
+                              Text(
+                                '3D FLIP',
+                                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.textSecondary, letterSpacing: 0.8),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -443,6 +519,7 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
           selectedMuscle: _selectedMuscle,
           primaryColor: widget.primaryColor,
           secondaryColor: widget.secondaryColor,
+          pulseValue: _pulseController.value,
           onTapMuscle: (group) {
             setState(() => _selectedMuscle = group);
             final info = MuscleAnatomyService.muscleRegistry[group];
@@ -465,6 +542,7 @@ class _AnatomicalMuscularPainter extends CustomPainter {
   final MuscleGroup? selectedMuscle;
   final Color primaryColor;
   final Color secondaryColor;
+  final double pulseValue;
   final ValueChanged<MuscleGroup> onTapMuscle;
 
   _AnatomicalMuscularPainter({
@@ -474,6 +552,7 @@ class _AnatomicalMuscularPainter extends CustomPainter {
     required this.selectedMuscle,
     required this.primaryColor,
     required this.secondaryColor,
+    required this.pulseValue,
     required this.onTapMuscle,
   });
 
@@ -511,13 +590,20 @@ class _AnatomicalMuscularPainter extends CustomPainter {
     }) {
       final color = _resolveColor(group);
       final isHighlighted = _isLit(group);
+      final isPrimary = primaryMuscles.contains(group);
       final isSelected = selectedMuscle == group;
 
-      // Glow halo on active muscles
+      // Dynamic animated glow halo on active muscles (stronger emphasis on primary muscles)
       if (isHighlighted) {
+        final double glowAlpha = isSelected
+            ? 0.72
+            : isPrimary
+                ? (0.38 + 0.32 * pulseValue)
+                : (0.16 + 0.14 * pulseValue);
+        final double glowBlur = isPrimary ? (7.0 + 4.0 * pulseValue) : 4.5;
         final glowPaint = Paint()
-          ..color = color.withValues(alpha: isSelected ? 0.6 : 0.35)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6)
+          ..color = color.withValues(alpha: glowAlpha)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, glowBlur)
           ..style = PaintingStyle.fill;
         canvas.drawPath(path, glowPaint);
       }
@@ -525,8 +611,10 @@ class _AnatomicalMuscularPainter extends CustomPainter {
       // Base muscle body
       final fillPaint = Paint()
         ..color = isSelected
-            ? color.withValues(alpha: 0.9)
-            : (isHighlighted ? color.withValues(alpha: 0.85) : color)
+            ? color.withValues(alpha: 0.96)
+            : isPrimary
+                ? color.withValues(alpha: 0.85 + 0.15 * pulseValue)
+                : (isHighlighted ? color.withValues(alpha: 0.68 + 0.12 * pulseValue) : color)
         ..style = PaintingStyle.fill;
 
       canvas.drawPath(path, fillPaint);
@@ -535,9 +623,9 @@ class _AnatomicalMuscularPainter extends CustomPainter {
       // Subtle muscular fiber highlights
       if (isHighlighted && hasFibers) {
         final fiberPaint = Paint()
-          ..color = Colors.white.withValues(alpha: 0.3)
+          ..color = Colors.white.withValues(alpha: isPrimary ? (0.35 + 0.25 * pulseValue) : 0.22)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.6;
+          ..strokeWidth = isPrimary ? 0.75 : 0.5;
         canvas.drawPath(path, fiberPaint);
       }
     }
@@ -870,7 +958,8 @@ class _AnatomicalMuscularPainter extends CustomPainter {
         oldDelegate.primaryMuscles != primaryMuscles ||
         oldDelegate.secondaryMuscles != secondaryMuscles ||
         oldDelegate.selectedMuscle != selectedMuscle ||
-        oldDelegate.primaryColor != primaryColor;
+        oldDelegate.primaryColor != primaryColor ||
+        oldDelegate.pulseValue != pulseValue;
   }
 }
 

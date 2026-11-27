@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/controllers/unit_controller.dart';
+import '../../../core/services/muscle_anatomy_service.dart';
 import '../../../data/models/workout_routine_model.dart';
 import '../../../data/models/exercise_model.dart';
 import '../../../core/widgets/exercise_anatomy_detail_sheet.dart';
+import '../../../core/widgets/three_d_muscle_anatomy_viewer.dart';
 import '../controllers/workout_controller.dart';
 
 class DynamicExerciseBuilderSheet extends StatefulWidget {
@@ -430,38 +432,59 @@ class _DynamicExerciseBuilderSheetState extends State<DynamicExerciseBuilderShee
                 ),
                 const SizedBox(height: 10),
 
-                // 3D Muscle Anatomy Preview Button
-                InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () {
-                    final currentName = nameController.text.trim().isNotEmpty ? nameController.text.trim() : selectedMuscle;
-                    ExerciseAnatomyDetailSheet.show(
-                      context,
-                      exerciseName: currentName,
-                      targetMuscle: selectedMuscle,
+                // Live 3D Muscle Anatomy Preview (auto-updates as exercise or muscle changes)
+                Builder(
+                  builder: (context) {
+                    final currentName = nameController.text.trim().isNotEmpty
+                        ? nameController.text.trim()
+                        : selectedMuscle;
+                    final liveMapping = MuscleAnatomyService.resolveExercise(
+                      currentName,
+                      targetMuscleFallback: selectedMuscle,
                     );
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF161926),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
-                    ),
-                    child: Row(
-                      children: const [
-                        Icon(Icons.view_in_ar_rounded, size: 16, color: AppColors.accent),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Inspect Targeted 3D Muscle Anatomy (Front & Back)',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.accent),
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () {
+                            ExerciseAnatomyDetailSheet.show(
+                              context,
+                              exerciseName: currentName,
+                              targetMuscle: selectedMuscle,
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF161926),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+                            ),
+                            child: Row(
+                              children: const [
+                                Icon(Icons.view_in_ar_rounded, size: 16, color: AppColors.accent),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Live 3D Muscle Activation (Tap for Full Matrix)',
+                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.accent),
+                                  ),
+                                ),
+                                Icon(Icons.open_in_full_rounded, size: 13, color: AppColors.accent),
+                              ],
+                            ),
                           ),
                         ),
-                        Icon(Icons.arrow_forward_ios_rounded, size: 12, color: AppColors.accent),
+                        const SizedBox(height: 8),
+                        ThreeDMuscleAnatomyViewer(
+                          mapping: liveMapping,
+                          height: 215,
+                        ),
                       ],
-                    ),
-                  ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
 

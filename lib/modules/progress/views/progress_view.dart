@@ -58,15 +58,20 @@ class ProgressView extends GetView<ProgressController> {
                                   letterSpacing: 1.4,
                                   color: AppColors.accent,
                                 ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                               SizedBox(height: 3),
-                              Text(
-                                'PROGRESS TRACKER',
-                                style: TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
-                                  color: AppColors.textPrimary,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'PROGRESS TRACKER',
+                                  style: TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.5,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -74,33 +79,38 @@ class ProgressView extends GetView<ProgressController> {
                         ),
                         const SizedBox(width: 8),
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             const Center(child: UnitSelectorPill()),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             IconButton(
                               tooltip: 'Workout History',
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
                               onPressed: () => Get.toNamed(AppRoutes.workoutHistory),
                               icon: Container(
-                                padding: const EdgeInsets.all(9),
+                                padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
                                   color: AppColors.cardSolidLight,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: AppColors.border),
                                 ),
-                                child: const Icon(Icons.history_rounded, color: AppColors.textSecondary, size: 19),
+                                child: const Icon(Icons.history_rounded, color: AppColors.textSecondary, size: 18),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 4),
                             IconButton(
                               tooltip: 'Log Weight',
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
                               onPressed: () => _showLogWeightDialog(context),
                               icon: Container(
-                                padding: const EdgeInsets.all(9),
+                                padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
                                   color: AppColors.accent,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: const Icon(Icons.add, color: Color(0xFF0C0D12), size: 19),
+                                child: const Icon(Icons.add, color: Color(0xFF0C0D12), size: 18),
                               ),
                             ),
                           ],
@@ -211,20 +221,25 @@ class ProgressView extends GetView<ProgressController> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'BODY WEIGHT TREND',
-                                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.textPrimary, letterSpacing: 0.5),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Chronological body mass tracking',
-                                    style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-                                  ),
-                                ],
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'BODY WEIGHT TREND',
+                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.textPrimary, letterSpacing: 0.5),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Chronological body mass tracking',
+                                      style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
+                              const SizedBox(width: 8),
                               TextButton.icon(
                                 style: TextButton.styleFrom(
                                   backgroundColor: AppColors.cardSolidLight,
@@ -354,6 +369,14 @@ class ProgressView extends GetView<ProgressController> {
                                         color: AppColors.textPrimary,
                                         fontFeatures: [FontFeature.tabularFigures()],
                                       ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    IconButton(
+                                      tooltip: 'Delete Entry',
+                                      constraints: const BoxConstraints(),
+                                      padding: const EdgeInsets.all(4),
+                                      icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AppColors.coral),
+                                      onPressed: () => controller.deleteWeightLog(log.id),
                                     ),
                                   ],
                                 ),
@@ -941,11 +964,19 @@ class ProgressView extends GetView<ProgressController> {
                         ),
                         onPressed: () {
                           final val = double.tryParse(weightCtrl.text);
-                          if (val != null && val > 0) {
-                            final storageKg = UnitController.to.toStorageKg(val);
-                            controller.logWeight(storageKg, DateTime.now(), null);
-                            Get.back();
+                          if (val == null || val <= 0) {
+                            Get.snackbar(
+                              'Invalid Weight',
+                              'Please enter a valid positive number.',
+                              snackPosition: SnackPosition.BOTTOM,
+                              backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+                              colorText: Colors.white,
+                            );
+                            return;
                           }
+                          final storageKg = UnitController.to.toStorageKg(val);
+                          controller.logWeight(storageKg, DateTime.now(), null);
+                          Get.back();
                         },
                         child: const Text('Save Entry', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -14,6 +15,10 @@ class NotificationService {
 
   Future<void> init() async {
     if (_isInitialized) return;
+    if (kIsWeb) {
+      _isInitialized = true;
+      return;
+    }
     try {
       tz_data.initializeTimeZones();
 
@@ -44,6 +49,7 @@ class NotificationService {
   }
 
   Future<bool> requestPermissions() async {
+    if (kIsWeb) return true;
     if (Platform.isAndroid) {
       final androidImplementation = _plugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -69,6 +75,7 @@ class NotificationService {
     required TimeOfDay time,
     required List<int> daysOfWeek, // 1=Mon ... 7=Sun
   }) async {
+    if (kIsWeb) return;
     await init();
 
     for (int day in daysOfWeek) {
@@ -121,6 +128,7 @@ class NotificationService {
   }
 
   Future<void> cancelReminder(int id, {List<int>? daysOfWeek}) async {
+    if (kIsWeb) return;
     final days = daysOfWeek ?? [1, 2, 3, 4, 5, 6, 7];
     for (int day in days) {
       await _plugin.cancel(id * 10 + day);
@@ -128,6 +136,7 @@ class NotificationService {
   }
 
   Future<void> cancelAll() async {
+    if (kIsWeb) return;
     await _plugin.cancelAll();
   }
 
@@ -135,6 +144,7 @@ class NotificationService {
     required String title,
     required String body,
   }) async {
+    if (kIsWeb) return;
     await init();
     await _plugin.show(
       9999,

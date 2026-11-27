@@ -129,7 +129,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Animated Insignia Shield
+                  // Animated Insignia Shield with Refined Logo Presentation
                   AnimatedBuilder(
                     animation: _animController,
                     builder: (context, child) {
@@ -142,58 +142,73 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
                       );
                     },
                     child: Container(
-                      width: 116,
-                      height: 116,
+                      width: 148,
+                      height: 148,
+                      padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF131622),
-                        borderRadius: BorderRadius.circular(28),
+                        color: const Color(0xFF10131E),
+                        borderRadius: BorderRadius.circular(36),
                         border: Border.all(
-                          color: AppColors.accent.withValues(alpha: 0.6),
-                          width: 1.8,
+                          color: AppColors.accent.withValues(alpha: 0.7),
+                          width: 2.0,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.accent.withValues(alpha: 0.35),
-                            blurRadius: 36,
-                            spreadRadius: 2,
+                            color: AppColors.accent.withValues(alpha: 0.4),
+                            blurRadius: 44,
+                            spreadRadius: 4,
                             offset: const Offset(0, 4),
                           ),
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.8),
-                            blurRadius: 24,
-                            offset: const Offset(0, 12),
+                            color: Colors.black.withValues(alpha: 0.9),
+                            blurRadius: 30,
+                            offset: const Offset(0, 16),
                           ),
                         ],
                       ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          // Internal glowing ring
-                          Container(
-                            width: 86,
-                            height: 86,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  AppColors.accent.withValues(alpha: 0.25),
-                                  Colors.transparent,
-                                ],
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(30),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Main Athletic Emblem
+                            Positioned.fill(
+                              child: Image.asset(
+                                'assets/logo.png',
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Center(
+                                  child: Icon(
+                                    Icons.fitness_center_rounded,
+                                    size: 64,
+                                    color: AppColors.accent,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                          Image.asset(
-                            'assets/logo.png',
-                            width: 62,
-                            height: 62,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.fitness_center_rounded,
-                              size: 52,
-                              color: AppColors.accent,
+
+                            // Subtle Polished Glass Vignette Inner Ring
+                            Positioned.fill(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(30),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                    width: 1.0,
+                                  ),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Colors.white.withValues(alpha: 0.15),
+                                      Colors.transparent,
+                                      Colors.black.withValues(alpha: 0.35),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -314,22 +329,22 @@ class _AthleticEnergyPainter extends CustomPainter {
 
     // Subtle energy orbital rings
     final ringPaint = Paint()
-      ..color = AppColors.accent.withValues(alpha: (0.12 * progress * glowScale).clamp(0.0, 0.3))
+      ..color = AppColors.accent.withValues(alpha: (0.15 * progress * glowScale).clamp(0.0, 0.35))
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
-    canvas.drawCircle(Offset(cx, cy), 85 * glowScale, ringPaint);
-    canvas.drawCircle(Offset(cx, cy), 130 * glowScale, ringPaint..strokeWidth = 0.6);
+    canvas.drawCircle(Offset(cx, cy), 105 * glowScale, ringPaint);
+    canvas.drawCircle(Offset(cx, cy), 150 * glowScale, ringPaint..strokeWidth = 0.7);
 
     // Crosshairs for tactical athletic feel
     final crossPaint = Paint()
-      ..color = AppColors.accent.withValues(alpha: 0.15 * progress)
+      ..color = AppColors.accent.withValues(alpha: 0.18 * progress)
       ..strokeWidth = 0.8;
 
-    canvas.drawLine(Offset(cx - 150, cy), Offset(cx - 110, cy), crossPaint);
-    canvas.drawLine(Offset(cx + 110, cy), Offset(cx + 150, cy), crossPaint);
-    canvas.drawLine(Offset(cx, cy - 150), Offset(cx, cy - 110), crossPaint);
-    canvas.drawLine(Offset(cx, cy + 110), Offset(cx, cy + 150), crossPaint);
+    canvas.drawLine(Offset(cx - 175, cy), Offset(cx - 125, cy), crossPaint);
+    canvas.drawLine(Offset(cx + 125, cy), Offset(cx + 175, cy), crossPaint);
+    canvas.drawLine(Offset(cx, cy - 175), Offset(cx, cy - 125), crossPaint);
+    canvas.drawLine(Offset(cx, cy + 125), Offset(cx, cy + 175), crossPaint);
   }
 
   @override

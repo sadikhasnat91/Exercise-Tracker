@@ -426,11 +426,86 @@ class MuscleAnatomyService {
     ),
   ];
 
+  static final Map<String, ExerciseMuscleMapping> _customMappings = {};
+
+  /// Parses human-readable muscle label into MuscleGroup enum
+  static MuscleGroup? parseMuscleGroup(String label) {
+    final l = label.toLowerCase().trim();
+    if (l.contains('upper chest')) return MuscleGroup.upperChest;
+    if (l.contains('chest') || l.contains('pec')) return MuscleGroup.chest;
+    if (l.contains('front delt') || l.contains('anterior')) return MuscleGroup.anteriorDeltoid;
+    if (l.contains('side delt') || l.contains('lateral delt') || l.contains('shoulder')) return MuscleGroup.lateralDeltoid;
+    if (l.contains('rear delt') || l.contains('posterior')) return MuscleGroup.posteriorDeltoid;
+    if (l.contains('bicep')) return MuscleGroup.biceps;
+    if (l.contains('tricep')) return MuscleGroup.triceps;
+    if (l.contains('forearm')) return MuscleGroup.forearms;
+    if (l.contains('lat')) return MuscleGroup.latissimusDorsi;
+    if (l.contains('upper back') || l.contains('back') && !l.contains('lower')) return MuscleGroup.upperBack;
+    if (l.contains('lower back')) return MuscleGroup.lowerBack;
+    if (l.contains('trap')) return MuscleGroup.traps;
+    if (l.contains('oblique')) return MuscleGroup.obliques;
+    if (l.contains('ab') || l.contains('core')) return MuscleGroup.abs;
+    if (l.contains('quad') || l.contains('leg')) return MuscleGroup.quads;
+    if (l.contains('hamstring')) return MuscleGroup.hamstrings;
+    if (l.contains('glute')) return MuscleGroup.glutes;
+    if (l.contains('calf') || l.contains('calves')) return MuscleGroup.calves;
+    if (l.contains('adductor')) return MuscleGroup.adductors;
+    return null;
+  }
+
+  /// Registers a user-created custom exercise with explicit primary and secondary muscles
+  static ExerciseMuscleMapping registerCustomExercise({
+    required String exerciseName,
+    required String primaryMuscleLabel,
+    List<String> secondaryMuscleLabels = const [],
+  }) {
+    final primaryGroup = parseMuscleGroup(primaryMuscleLabel) ?? MuscleGroup.chest;
+    final secondaryGroups = secondaryMuscleLabels
+        .map(parseMuscleGroup)
+        .whereType<MuscleGroup>()
+        .where((m) => m != primaryGroup)
+        .toList();
+
+    final primaryInfo = muscleRegistry[primaryGroup];
+    final mapping = ExerciseMuscleMapping(
+      exerciseName: exerciseName,
+      primaryOrientation: primaryInfo?.orientation ?? BodyOrientation.front,
+      primaryMuscles: [primaryGroup],
+      secondaryMuscles: secondaryGroups,
+      movementType: secondaryGroups.isNotEmpty ? 'Compound' : 'Isolation',
+      mechanics: 'Custom Exercise',
+      coachingCues: [
+        'Focus on controlled tempo through full range of motion',
+        'Maintain tension on ${primaryInfo?.commonName ?? primaryMuscleLabel}',
+      ],
+    );
+    _customMappings[exerciseName.toLowerCase().trim()] = mapping;
+    return mapping;
+  }
+
   /// Resolves the comprehensive muscle mapping for any exercise query
-  static ExerciseMuscleMapping resolveExercise(String name, {String? targetMuscleFallback}) {
+  static ExerciseMuscleMapping resolveExercise(
+    String name, {
+    String? targetMuscleFallback,
+    List<String>? customSecondaryMuscles,
+  }) {
     final query = name.toLowerCase().trim();
 
-    // Direct library match
+    // 1. Check custom user-created mapping cache
+    if (_customMappings.containsKey(query)) {
+      return _customMappings[query]!;
+    }
+
+    // 2. If explicit custom secondary muscles are passed, build custom mapping
+    if (customSecondaryMuscles != null && customSecondaryMuscles.isNotEmpty && targetMuscleFallback != null) {
+      return registerCustomExercise(
+        exerciseName: name,
+        primaryMuscleLabel: targetMuscleFallback,
+        secondaryMuscleLabels: customSecondaryMuscles,
+      );
+    }
+
+    // 3. Direct library match
     for (final ex in _library) {
       if (ex.exerciseName.toLowerCase() == query || query.contains(ex.exerciseName.toLowerCase())) {
         return ex;

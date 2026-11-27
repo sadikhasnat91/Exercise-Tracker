@@ -39,13 +39,17 @@ class AiAssistantView extends GetView<AiAssistantController> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: const [
-                          Text(
-                            'AI COACH',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 2.0,
-                              color: AppColors.textPrimary,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'AI COACH',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 2.0,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                           ),
                           SizedBox(height: 2),
@@ -57,34 +61,54 @@ class AiAssistantView extends GetView<AiAssistantController> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 6),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         const Center(child: UnitSelectorPill()),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 4),
                         IconButton(
                           tooltip: 'Food AI Analysis',
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
                           icon: Container(
-                            padding: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.all(7),
                             decoration: BoxDecoration(
                               color: AppColors.cardSolidLight,
                               shape: BoxShape.circle,
                               border: Border.all(color: AppColors.amber.withValues(alpha: 0.5)),
                             ),
-                            child: const Icon(Icons.restaurant_rounded, color: AppColors.amber, size: 18),
+                            child: const Icon(Icons.restaurant_rounded, color: AppColors.amber, size: 17),
                           ),
                           onPressed: () => Get.toNamed(AppRoutes.aiFoodAnalysis),
                         ),
-                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: 'Clear Chat History',
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          icon: Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: AppColors.cardSolidLight,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppColors.borderLight),
+                            ),
+                            child: const Icon(Icons.delete_sweep_outlined, color: AppColors.textSecondary, size: 17),
+                          ),
+                          onPressed: () => controller.clearChat(),
+                        ),
                         IconButton(
                           tooltip: 'Physique Photo AI',
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
                           icon: Container(
-                            padding: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.all(7),
                             decoration: BoxDecoration(
                               color: AppColors.cardSolidLight,
                               shape: BoxShape.circle,
                               border: Border.all(color: AppColors.cyan.withValues(alpha: 0.5)),
                             ),
-                            child: const Icon(Icons.camera_alt_rounded, color: AppColors.cyan, size: 18),
+                            child: const Icon(Icons.camera_alt_rounded, color: AppColors.cyan, size: 17),
                           ),
                           onPressed: () => Get.toNamed(AppRoutes.aiPhotoAnalysis),
                         ),

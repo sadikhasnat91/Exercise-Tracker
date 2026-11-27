@@ -24,6 +24,13 @@ class ReminderView extends GetView<ReminderController> {
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => Get.back(),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Add Reminder',
+            icon: const Icon(Icons.add_alarm_rounded, color: AppColors.accent),
+            onPressed: () => _showAddReminderDialog(context),
+          ),
+        ],
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(color: AppColors.borderLight, height: 1),
@@ -132,15 +139,29 @@ class ReminderView extends GetView<ReminderController> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                reminder.title,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              Expanded(
+                child: Text(
+                  reminder.title,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              Switch(
-                value: reminder.isEnabled,
-                activeThumbColor: AppColors.accent,
-                activeTrackColor: AppColors.accent.withValues(alpha: 0.3),
-                onChanged: (val) => controller.toggleReminder(reminder, val),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Switch(
+                    value: reminder.isEnabled,
+                    activeThumbColor: AppColors.accent,
+                    activeTrackColor: AppColors.accent.withValues(alpha: 0.3),
+                    onChanged: (val) => controller.toggleReminder(reminder, val),
+                  ),
+                  if (controller.reminders.length > 1)
+                    IconButton(
+                      tooltip: 'Delete Reminder',
+                      icon: const Icon(Icons.delete_outline_rounded, color: AppColors.coral, size: 20),
+                      onPressed: () => controller.deleteReminder(reminder),
+                    ),
+                ],
               ),
             ],
           ),
@@ -227,6 +248,139 @@ class ReminderView extends GetView<ReminderController> {
             }).toList(),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showAddReminderDialog(BuildContext context) {
+    final titleCtrl = TextEditingController();
+    final msgCtrl = TextEditingController(text: 'Time to hit the gym and stay consistent!');
+    TimeOfDay selectedTime = const TimeOfDay(hour: 18, minute: 0);
+    final selectedDays = <int>{1, 2, 3, 4, 5};
+    final daysMap = {1: 'M', 2: 'T', 3: 'W', 4: 'Th', 5: 'F', 6: 'Sa', 7: 'Su'};
+
+    Get.dialog(
+      StatefulBuilder(
+        builder: (context, setDlgState) {
+          return Dialog(
+            backgroundColor: AppColors.panel,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppColors.borderLight),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('New Gym Reminder', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: titleCtrl,
+                        style: const TextStyle(color: AppColors.textPrimary),
+                        decoration: InputDecoration(
+                          labelText: 'Reminder Title',
+                          hintText: 'e.g. Evening Push Session',
+                          filled: true,
+                          fillColor: AppColors.cardSolidLight,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.borderLight)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: msgCtrl,
+                        style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+                        decoration: InputDecoration(
+                          labelText: 'Notification Message',
+                          filled: true,
+                          fillColor: AppColors.cardSolidLight,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.borderLight)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: () async {
+                          final picked = await showTimePicker(context: context, initialTime: selectedTime);
+                          if (picked != null) {
+                            setDlgState(() => selectedTime = picked);
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: AppColors.cardSolidLight,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.borderLight),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Reminder Time', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                              Text(selectedTime.format(context), style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.bold, fontSize: 15)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [1, 2, 3, 4, 5, 6, 7].map((d) {
+                          final isSel = selectedDays.contains(d);
+                          return GestureDetector(
+                            onTap: () {
+                              setDlgState(() {
+                                if (isSel && selectedDays.length > 1) {
+                                  selectedDays.remove(d);
+                                } else {
+                                  selectedDays.add(d);
+                                }
+                              });
+                            },
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: isSel ? AppColors.accent : AppColors.cardSolidLight,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: isSel ? AppColors.accent : AppColors.borderLight),
+                              ),
+                              child: Center(
+                                child: Text(daysMap[d]!, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isSel ? AppColors.bg : AppColors.textMuted)),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 20),
+                      CustomButton(
+                        text: 'SAVE REMINDER',
+                        onPressed: () {
+                          final title = titleCtrl.text.trim();
+                          if (title.isEmpty) {
+                            Get.snackbar('Required', 'Please enter a reminder title.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.redAccent.withValues(alpha: 0.85), colorText: Colors.white);
+                            return;
+                          }
+                          controller.addReminder(
+                            title: title,
+                            message: msgCtrl.text.trim().isEmpty ? 'Time to train!' : msgCtrl.text.trim(),
+                            time: selectedTime,
+                            daysOfWeek: selectedDays.toList()..sort(),
+                          );
+                          Get.back();
+                        },
+                        height: 46,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

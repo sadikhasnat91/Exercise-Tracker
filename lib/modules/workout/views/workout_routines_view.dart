@@ -11,6 +11,8 @@ import '../../../core/widgets/muscle_map_widget.dart';
 import '../../../core/widgets/perspective_card.dart';
 import '../../../core/widgets/exercise_anatomy_detail_sheet.dart';
 import '../../../routes/app_routes.dart';
+import '../../dashboard/controllers/dashboard_controller.dart';
+import '../../profile/views/profile_view.dart';
 import '../controllers/workout_controller.dart';
 import '../../../data/models/workout_routine_model.dart';
 import 'plan_management_view.dart';
@@ -83,32 +85,58 @@ class WorkoutRoutinesView extends GetView<WorkoutController> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Center(child: UnitSelectorPill()),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             IconButton(
                               tooltip: 'Workout Programs',
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
                               onPressed: () => Get.to(() => const PlanManagementView()),
                               icon: Container(
-                                padding: const EdgeInsets.all(9),
+                                padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
                                   color: AppColors.cardSolidLight,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: AppColors.border),
                                 ),
-                                child: const Icon(Icons.folder_outlined, color: AppColors.textSecondary, size: 19),
+                                child: const Icon(Icons.folder_outlined, color: AppColors.textSecondary, size: 18),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 2),
                             IconButton(
                               tooltip: 'Workout History',
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
                               onPressed: () => Get.toNamed(AppRoutes.workoutHistory),
                               icon: Container(
-                                padding: const EdgeInsets.all(9),
+                                padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
                                   color: AppColors.cardSolidLight,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: AppColors.border),
                                 ),
-                                child: const Icon(Icons.history_rounded, color: AppColors.textSecondary, size: 19),
+                                child: const Icon(Icons.history_rounded, color: AppColors.textSecondary, size: 18),
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            IconButton(
+                              tooltip: 'Athlete Profile & Body Metrics',
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              onPressed: () {
+                                if (Get.isRegistered<DashboardController>()) {
+                                  Get.find<DashboardController>().changeTab(5);
+                                } else {
+                                  Get.to(() => const ProfileView());
+                                }
+                              },
+                              icon: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accent.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.5)),
+                                ),
+                                child: const Icon(Icons.person_rounded, color: AppColors.accent, size: 18),
                               ),
                             ),
                           ],

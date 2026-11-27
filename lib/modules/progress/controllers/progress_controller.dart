@@ -5,6 +5,7 @@ import '../../../data/models/body_weight_model.dart';
 import '../../../data/models/user_profile_model.dart';
 import '../../../data/models/fitness_goal_model.dart';
 import '../../../data/models/workout_session_model.dart';
+import '../../profile/controllers/profile_controller.dart';
 
 class ProgressController extends GetxController {
   final SupabaseService _supabase = SupabaseService();
@@ -38,13 +39,24 @@ class ProgressController extends GetxController {
   Future<void> logWeight(double weight, DateTime date, String? notes) async {
     await _supabase.logBodyWeight(weight, date, notes);
     await loadProgressData();
+    if (Get.isRegistered<ProfileController>()) {
+      Get.find<ProfileController>().loadProfileAndGoals();
+    }
     Get.snackbar(
       'Weight Logged ⚖️',
-      'Body weight of ${weight.toStringAsFixed(1)} kg saved.',
+      'Body weight entry saved to progress trend.',
       snackPosition: SnackPosition.BOTTOM,
       backgroundColor: Colors.green.withValues(alpha: 0.85),
       colorText: Colors.white,
     );
+  }
+
+  Future<void> deleteWeightLog(String logId) async {
+    await _supabase.deleteBodyWeightLog(logId);
+    await loadProgressData();
+    if (Get.isRegistered<ProfileController>()) {
+      Get.find<ProfileController>().loadProfileAndGoals();
+    }
   }
 
   double get weeklyConsistencyRate {

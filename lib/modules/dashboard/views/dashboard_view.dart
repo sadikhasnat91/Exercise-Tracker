@@ -97,7 +97,7 @@ class DashboardView extends GetView<DashboardController> {
                     borderRadius: BorderRadius.circular(9),
                     child: Image.asset(
                       'assets/logo.png',
-                      fit: BoxFit.contain,
+                      fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const Center(
                         child: Icon(Icons.fitness_center_rounded, color: AppColors.accent, size: 20),
                       ),
@@ -286,7 +286,7 @@ class DashboardView extends GetView<DashboardController> {
           final currentIdx = controller.currentIndex.value;
           return Container(
             height: isSmall ? 64 : 70,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -294,7 +294,8 @@ class DashboardView extends GetView<DashboardController> {
                 _buildMobileNavItem(1, currentIdx, Icons.view_agenda_outlined, Icons.view_agenda_rounded, 'PLANS', isSmall),
                 _buildMobileNavItem(2, currentIdx, Icons.restaurant_outlined, Icons.restaurant_rounded, 'DIET', isSmall),
                 _buildMobileNavItem(3, currentIdx, Icons.auto_awesome_outlined, Icons.auto_awesome_rounded, 'COACH', isSmall),
-                _buildMobileNavItem(4, currentIdx, Icons.insights_outlined, Icons.insights_rounded, 'PROGRESS', isSmall),
+                _buildMobileNavItem(4, currentIdx, Icons.insights_outlined, Icons.insights_rounded, 'STATS', isSmall),
+                _buildMobileNavItem(5, currentIdx, Icons.person_outline_rounded, Icons.person_rounded, 'PROFILE', isSmall),
               ],
             ),
           );

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,6 +9,7 @@ import '../../../core/services/ai_service.dart';
 import '../../../data/models/ai_chat_model.dart';
 import '../../../data/models/body_photo_model.dart';
 import '../../../data/models/nutrition_model.dart';
+import '../../nutrition/controllers/nutrition_controller.dart';
 
 class AiAssistantController extends GetxController {
   final SupabaseService _supabase = SupabaseService();
@@ -27,6 +29,8 @@ class AiAssistantController extends GetxController {
 
   // Photo Analysis State
   final selectedPhotoFile = Rxn<File>();
+  final selectedPhotoBytes = Rxn<Uint8List>();
+  final selectedPhotoName = RxnString();
   final selectedPoseType = 'Front'.obs;
   final photoNotesController = TextEditingController();
   final photoAnalysisResult = Rxn<AiPhotoAnalysisResult>();
@@ -166,6 +170,10 @@ class AiAssistantController extends GetxController {
     );
 
     await _supabase.addFoodEntry(entry);
+    if (Get.isRegistered<NutritionController>()) {
+      final nc = Get.find<NutritionController>();
+      await nc.loadNutritionForDate(nc.selectedDate.value);
+    }
     Get.snackbar(
       'Saved to Nutrition Tracker! 🥗',
       '${res.mealName} logged to $mealType (${res.estimatedCalories.round()} kcal, ${res.estimatedProtein.round()}g P)',
@@ -186,17 +194,39 @@ class AiAssistantController extends GetxController {
     }
   }
 
+  Future<void> clearChat() async {
+    await _supabase.clearChatMessages();
+    chatMessages.clear();
+    await loadChatHistory();
+  }
+
   Future<void> pickPhoto(ImageSource source) async {
-    final picked = await _picker.pickImage(source: source, imageQuality: 85);
-    if (picked != null) {
-      selectedPhotoFile.value = File(picked.path);
-      photoAnalysisResult.value = null;
+    try {
+      final picked = await _picker.pickImage(source: source, imageQuality: 85);
+      if (picked != null) {
+        final bytes = await picked.readAsBytes();
+        selectedPhotoBytes.value = bytes;
+        selectedPhotoName.value = picked.name;
+        if (!kIsWeb) {
+          selectedPhotoFile.value = File(picked.path);
+        }
+        photoAnalysisResult.value = null;
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Photo Picker Error',
+        'Unable to access image: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+        colorText: Colors.white,
+      );
     }
   }
 
   Future<void> runPhotoPhysiqueAnalysis() async {
+    final bytes = selectedPhotoBytes.value;
     final file = selectedPhotoFile.value;
-    if (file == null) {
+    if (bytes == null && file == null) {
       Get.snackbar(
         'No Photo Selected',
         'Please select or capture a progress photo first.',
@@ -212,6 +242,8 @@ class AiAssistantController extends GetxController {
       // Upload photo to Supabase Storage / local
       final photo = await _supabase.uploadBodyPhoto(
         file: file,
+        bytes: bytes,
+        fileName: selectedPhotoName.value,
         poseType: selectedPoseType.value,
         notes: photoNotesController.text.trim(),
       );

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -95,13 +96,15 @@ class SupabaseService {
       }
     }
 
-    // Local fallback
+    // Local fallback: persist account credentials & profile
     final prefs = await SharedPreferences.getInstance();
     final profile = UserProfile(
       id: 'local-user-${DateTime.now().millisecondsSinceEpoch}',
-      email: email,
+      email: email.toLowerCase(),
       fullName: fullName,
     );
+    await prefs.setString('local_auth_email', email.toLowerCase());
+    await prefs.setString('local_auth_password', password);
     await prefs.setString('local_user_profile', jsonEncode(profile.toJson()));
     await prefs.setBool('is_logged_in', true);
     return profile;
@@ -126,10 +129,47 @@ class SupabaseService {
       }
     }
 
-    // Local fallback
+    // Local fallback: verify stored credentials or built-in demo credentials
     final prefs = await SharedPreferences.getInstance();
+    final storedEmail = prefs.getString('local_auth_email');
+    final storedPass = prefs.getString('local_auth_password');
+    final normalizedEmail = email.trim().toLowerCase();
+
+    final isDemoAccount = normalizedEmail == 'athlete@fitlog.app' && password == 'Strength2026!';
+    final isRegisteredLocal = storedEmail != null && normalizedEmail == storedEmail && password == storedPass;
+
+    if (!isDemoAccount && !isRegisteredLocal && storedEmail != null) {
+      throw Exception('Invalid email or password. Please check your credentials.');
+    }
+
+    if (storedEmail == null && !isDemoAccount) {
+      // First-time local login without prior registration: save credentials and create profile
+      await prefs.setString('local_auth_email', normalizedEmail);
+      await prefs.setString('local_auth_password', password);
+    }
+
     await prefs.setBool('is_logged_in', true);
-    return await getProfile();
+    final prof = await getProfile();
+    if (prof != null && prof.email != normalizedEmail) {
+      final updated = prof.copyWith(email: normalizedEmail);
+      await updateProfile(updated);
+      return updated;
+    }
+    return prof;
+  }
+
+  Future<void> resetPassword(String email) async {
+    if (isConnected) {
+      await client.auth.resetPasswordForEmail(email.trim());
+      return;
+    }
+    // Local offline mode: verify email matches stored local user
+    final prefs = await SharedPreferences.getInstance();
+    final storedEmail = prefs.getString('local_auth_email');
+    final normalized = email.trim().toLowerCase();
+    if (storedEmail != null && storedEmail != normalized && normalized != 'athlete@fitlog.app') {
+      throw Exception('No account found with email $email.');
+    }
   }
 
   Future<void> signOut() async {
@@ -828,6 +868,30 @@ class SupabaseService {
     await prefs.setString('local_workout_sessions', jsonEncode(fullJson));
   }
 
+  Future<void> deleteWorkoutSession(String sessionId) async {
+    if (isConnected) {
+      try {
+        await client.from('workout_sessions').delete().eq('id', sessionId);
+      } catch (e) {
+        debugPrint('Error deleting workout session from Supabase: $e');
+      }
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final current = await getWorkoutSessions();
+    current.removeWhere((s) => s.id == sessionId);
+    final fullJson = current.map((s) {
+      final sMap = s.toJson();
+      sMap['workout_session_exercises'] = s.exercises.map((e) {
+        final eMap = e.toJson();
+        eMap['workout_sets'] = e.sets.map((set) => set.toJson()).toList();
+        return eMap;
+      }).toList();
+      return sMap;
+    }).toList();
+    await prefs.setString('local_workout_sessions', jsonEncode(fullJson));
+  }
+
   // ==========================================
   // BODY WEIGHT LOGS
   // ==========================================
@@ -888,6 +952,28 @@ class SupabaseService {
     }
   }
 
+  Future<void> deleteBodyWeightLog(String logId) async {
+    if (isConnected) {
+      try {
+        await client.from('body_weight_logs').delete().eq('id', logId);
+      } catch (e) {
+        debugPrint('Error deleting weight log from Supabase: $e');
+      }
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final logs = await getBodyWeightLogs();
+    logs.removeWhere((l) => l.id == logId);
+    await prefs.setString('local_body_weight_logs', jsonEncode(logs.map((l) => l.toJson()).toList()));
+
+    if (logs.isNotEmpty) {
+      final profile = await getProfile();
+      if (profile != null) {
+        await updateProfile(profile.copyWith(currentWeight: logs.last.weight));
+      }
+    }
+  }
+
   // ==========================================
   // BODY PROGRESS PHOTOS & STORAGE
   // ==========================================
@@ -918,21 +1004,33 @@ class SupabaseService {
   }
 
   Future<BodyProgressPhoto> uploadBodyPhoto({
-    required File file,
+    File? file,
+    Uint8List? bytes,
+    String? fileName,
     required String poseType,
     String? notes,
   }) async {
     final uid = currentUserId ?? 'local-user-id';
-    String photoUrl = file.path;
+    String photoUrl = file?.path ?? '';
 
     if (isConnected) {
       try {
-        final fileName = '$uid/${DateTime.now().millisecondsSinceEpoch}_$poseType.jpg';
-        await client.storage.from('body-photos').upload(fileName, file);
-        photoUrl = client.storage.from('body-photos').getPublicUrl(fileName);
+        final storageName = '$uid/${DateTime.now().millisecondsSinceEpoch}_${fileName ?? poseType}.jpg';
+        if (bytes != null) {
+          await client.storage.from('body-photos').uploadBinary(storageName, bytes);
+          photoUrl = client.storage.from('body-photos').getPublicUrl(storageName);
+        } else if (file != null && !kIsWeb) {
+          await client.storage.from('body-photos').upload(storageName, file);
+          photoUrl = client.storage.from('body-photos').getPublicUrl(storageName);
+        }
       } catch (e) {
-        debugPrint('Error uploading photo to Supabase storage, using file path: $e');
+        debugPrint('Error uploading photo to Supabase storage, using local fallback: $e');
       }
+    }
+
+    // For web/offline persistence, store base64 data URI if photoUrl isn't an HTTP URL
+    if (!photoUrl.startsWith('http') && bytes != null) {
+      photoUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
     }
 
     final photo = BodyProgressPhoto(
@@ -1125,7 +1223,7 @@ class SupabaseService {
       } catch (_) {}
     }
 
-    // Default reminder
+    // Default reminder (saved directly without recursive getReminders call)
     final defaultReminder = GymReminder(
       id: _uuid.v4(),
       userId: uid,
@@ -1135,7 +1233,12 @@ class SupabaseService {
       daysOfWeek: [1, 2, 3, 4, 5],
       isEnabled: true,
     );
-    await saveReminder(defaultReminder);
+    if (isConnected) {
+      try {
+        await client.from('gym_reminders').upsert(defaultReminder.toJson());
+      } catch (_) {}
+    }
+    await prefs.setString('local_gym_reminders', jsonEncode([defaultReminder.toJson()]));
     return [defaultReminder];
   }
 
@@ -1156,6 +1259,21 @@ class SupabaseService {
     } else {
       current.add(reminder);
     }
+    await prefs.setString('local_gym_reminders', jsonEncode(current.map((r) => r.toJson()).toList()));
+  }
+
+  Future<void> deleteReminder(String reminderId) async {
+    if (isConnected) {
+      try {
+        await client.from('gym_reminders').delete().eq('id', reminderId);
+      } catch (e) {
+        debugPrint('Error deleting reminder in Supabase: $e');
+      }
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final current = await getReminders();
+    current.removeWhere((r) => r.id == reminderId);
     await prefs.setString('local_gym_reminders', jsonEncode(current.map((r) => r.toJson()).toList()));
   }
 
@@ -1198,6 +1316,19 @@ class SupabaseService {
     final list = await getChatMessages();
     list.add(message);
     await prefs.setString('local_ai_chat', jsonEncode(list.map((m) => m.toJson()).toList()));
+  }
+
+  Future<void> clearChatMessages() async {
+    final uid = currentUserId;
+    if (isConnected && uid != null) {
+      try {
+        await client.from('ai_chat_messages').delete().eq('user_id', uid);
+      } catch (e) {
+        debugPrint('Error clearing chat messages in Supabase: $e');
+      }
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('local_ai_chat');
   }
 }
 
