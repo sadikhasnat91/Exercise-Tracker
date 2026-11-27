@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../data/models/user_profile_model.dart';
 import '../../../routes/app_routes.dart';
@@ -77,10 +78,11 @@ class AuthController extends GetxController {
     } catch (e) {
       Get.snackbar(
         'Login Failed',
-        e.toString().replaceAll('Exception: ', ''),
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.redAccent.withValues(alpha: 0.8),
+        _formatAuthError(e),
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.9),
         colorText: Colors.white,
+        duration: const Duration(seconds: 4),
       );
     } finally {
       isLoading.value = false;
@@ -147,14 +149,38 @@ class AuthController extends GetxController {
     } catch (e) {
       Get.snackbar(
         'Registration Failed',
-        e.toString().replaceAll('Exception: ', ''),
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.redAccent.withValues(alpha: 0.8),
+        _formatAuthError(e),
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.9),
         colorText: Colors.white,
+        duration: const Duration(seconds: 5),
       );
     } finally {
       isLoading.value = false;
     }
+  }
+
+  String _formatAuthError(Object e) {
+    if (e is AuthException) {
+      final msg = e.message;
+      if (msg.contains('email_address_invalid') || msg.toLowerCase().contains('invalid') && msg.toLowerCase().contains('email')) {
+        return 'Supabase rejected this email address. Please use a real reachable email (or disable "Confirm email" in Supabase Auth settings for test emails).';
+      }
+      if (msg.toLowerCase().contains('rate limit') || msg.toLowerCase().contains('over_email_send_rate_limit')) {
+        return 'Supabase hourly email limit reached (free tier allows ~2-4 emails/hr). Disable "Confirm email" in Supabase Dashboard → Authentication → Providers → Email to register immediately without emails.';
+      }
+      if (msg.toLowerCase().contains('invalid login credentials')) {
+        return 'Incorrect email or password. Please try again.';
+      }
+      if (msg.toLowerCase().contains('email not confirmed')) {
+        return 'Please verify your email address from your inbox before signing in.';
+      }
+      if (msg.toLowerCase().contains('user already registered')) {
+        return 'An account with this email already exists. Please Sign In instead.';
+      }
+      return msg;
+    }
+    return e.toString().replaceAll('Exception: ', '');
   }
 
   Future<bool> resetPassword(String email) async {
@@ -199,9 +225,8 @@ class AuthController extends GetxController {
 
   @override
   void onClose() {
-    emailController.dispose();
-    passwordController.dispose();
-    nameController.dispose();
+    // Do not dispose TextEditingControllers here because LoginView and RegisterView
+    // share AuthController across animated route transitions.
     super.onClose();
   }
 }

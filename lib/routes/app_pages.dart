@@ -72,14 +72,14 @@ class AppPages {
       name: AppRoutes.login,
       page: () => const LoginView(),
       binding: BindingsBuilder(() {
-        Get.lazyPut<AuthController>(() => AuthController());
+        Get.lazyPut<AuthController>(() => AuthController(), fenix: true);
       }),
     ),
     GetPage(
       name: AppRoutes.register,
       page: () => const RegisterView(),
       binding: BindingsBuilder(() {
-        Get.lazyPut<AuthController>(() => AuthController());
+        Get.lazyPut<AuthController>(() => AuthController(), fenix: true);
       }),
     ),
     GetPage(

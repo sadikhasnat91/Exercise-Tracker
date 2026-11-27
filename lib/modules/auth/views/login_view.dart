@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/app_colors.dart';
@@ -179,7 +178,7 @@ class LoginView extends GetView<AuthController> {
                               keyboardType: TextInputType.emailAddress,
                               style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
                               decoration: _buildInputDecoration(
-                                hint: 'athlete@fitlog.app',
+                                hint: 'Enter your email',
                                 icon: Icons.alternate_email_rounded,
                               ),
                             ),
@@ -239,28 +238,6 @@ class LoginView extends GetView<AuthController> {
                                 onPressed: controller.login,
                               ),
                             ),
-
-                            const SizedBox(height: 14),
-
-                            // Quick Demo Access Button (1-Click for Evaluators)
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.cyan,
-                                side: const BorderSide(color: Color(0xFF2C3347)),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                              onPressed: () {
-                                controller.emailController.text = 'athlete@fitlog.app';
-                                controller.passwordController.text = 'Strength2026!';
-                                controller.login();
-                              },
-                              icon: const Icon(Icons.flash_on_rounded, size: 16, color: AppColors.accent),
-                              label: const Text(
-                                'QUICK ATHLETE DEMO SIGN IN',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -269,29 +246,36 @@ class LoginView extends GetView<AuthController> {
 
                       // Navigation to Register
                       Center(
-                        child: RichText(
-                          textAlign: TextAlign.center,
-                          text: TextSpan(
-                            text: "New to the program?  ",
-                            style: const TextStyle(
-                              color: Color(0xFF8B949E),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'New to the program?  ',
+                              style: TextStyle(
+                                color: Color(0xFF8B949E),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
-                            children: [
-                              TextSpan(
-                                text: 'Create Athlete Pass',
-                                style: const TextStyle(
+                            TextButton(
+                              onPressed: () => Get.toNamed(AppRoutes.register),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Create Athlete Pass',
+                                style: TextStyle(
                                   color: AppColors.accent,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.3,
                                 ),
-                                recognizer: TapGestureRecognizer()
-                                  ..onTap = () => Get.toNamed(AppRoutes.register),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -381,7 +365,7 @@ class LoginView extends GetView<AuthController> {
                 controller: emailResetCtrl,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: _buildInputDecoration(
-                  hint: 'athlete@fitlog.app',
+                  hint: 'Enter your registered email',
                   icon: Icons.email_outlined,
                 ),
               ),

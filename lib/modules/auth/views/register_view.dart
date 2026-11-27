@@ -1,9 +1,9 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/custom_button.dart';
+import '../../../routes/app_routes.dart';
 import '../controllers/auth_controller.dart';
 
 class RegisterView extends GetView<AuthController> {
@@ -70,7 +70,13 @@ class RegisterView extends GetView<AuthController> {
                             ),
                             child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 18),
                           ),
-                          onPressed: () => Get.back(),
+                          onPressed: () {
+                            if (Navigator.of(context).canPop()) {
+                              Get.back();
+                            } else {
+                              Get.offAllNamed(AppRoutes.login);
+                            }
+                          },
                         ),
                       ),
 
@@ -194,7 +200,7 @@ class RegisterView extends GetView<AuthController> {
                               controller: controller.nameController,
                               style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
                               decoration: _buildInputDecoration(
-                                hint: 'Alex Morgan',
+                                hint: 'Enter your full name',
                                 icon: Icons.badge_outlined,
                               ),
                             ),
@@ -209,7 +215,7 @@ class RegisterView extends GetView<AuthController> {
                               keyboardType: TextInputType.emailAddress,
                               style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
                               decoration: _buildInputDecoration(
-                                hint: 'alex@fitlog.app',
+                                hint: 'Enter your email',
                                 icon: Icons.alternate_email_rounded,
                               ),
                             ),
@@ -261,31 +267,39 @@ class RegisterView extends GetView<AuthController> {
 
                       // Existing Athlete Sign In Link
                       Center(
-                        child: RichText(
-                          textAlign: TextAlign.center,
-                          text: TextSpan(
-                            text: "Already registered?  ",
-                            style: const TextStyle(
-                              color: Color(0xFF8B949E),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Already registered?  ',
+                              style: TextStyle(
+                                color: Color(0xFF8B949E),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
-                            children: [
-                              TextSpan(
-                                text: 'Sign In Here',
-                                style: const TextStyle(
+                            TextButton(
+                              onPressed: () => Get.offAllNamed(AppRoutes.login),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Sign In Here',
+                                style: TextStyle(
                                   color: AppColors.accent,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.3,
                                 ),
-                                recognizer: TapGestureRecognizer()..onTap = () => Get.back(),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 32),
                     ],
                   ),
                 ),
