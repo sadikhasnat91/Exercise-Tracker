@@ -25,6 +25,13 @@ class SupabaseConfig {
     return dotenv.env['AI_API_KEY']?.trim() ?? '';
   }
 
+  static String get aiModel {
+    const fromEnv = String.fromEnvironment('AI_MODEL');
+    if (fromEnv.isNotEmpty) return fromEnv;
+    final configured = dotenv.env['AI_MODEL']?.trim() ?? '';
+    return configured.isNotEmpty ? configured : 'gemini-3.5-flash-lite';
+  }
+
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty &&
       supabaseAnonKey.isNotEmpty &&

@@ -61,17 +61,62 @@ class AiService {
         ).timeout(const Duration(seconds: 15));
 
         if (res.statusCode == 200) {
+          debugPrint('[AI][Edge] POST ${SupabaseConfig.aiEdgeFunctionUrl} -> status=${res.statusCode}');
           final data = jsonDecode(res.body);
           if (data['response'] != null) {
             return data['response'] as String;
           }
+        } else {
+          debugPrint('[AI][Edge] POST ${SupabaseConfig.aiEdgeFunctionUrl} -> status=${res.statusCode}');
         }
       } catch (e) {
         debugPrint('AI Edge function request failed: $e, using intelligent context engine');
       }
     }
 
-    // 3. Fallback: Intelligent Context-Driven Fitness Engine
+    // 3. Direct Gemini API if AI_API_KEY is configured
+    if (SupabaseConfig.aiApiKey.isNotEmpty) {
+      try {
+        final historyContents = conversationHistory
+            .where((m) => m.message.trim().isNotEmpty)
+            .toList()
+            .reversed
+            .take(12)
+            .toList()
+            .reversed
+            .map((m) => {
+                  'role': m.isUser ? 'user' : 'model',
+                  'parts': [
+                    {'text': m.message},
+                  ],
+                })
+            .toList();
+
+        historyContents.add({
+          'role': 'user',
+          'parts': [
+            {'text': userPrompt},
+          ],
+        });
+
+        final geminiReply = await _callGemini(
+          systemInstruction:
+              'You are FitLog AI, an elite, supportive strength & nutrition coach. '
+              'Use the user\'s live fitness telemetry below to give concise, actionable, accurate advice. '
+              'Reply in the same language the user writes in (English or Bengali/Banglish if used). '
+              'User Context JSON: ${jsonEncode(userContext)}',
+          contents: historyContents,
+        );
+
+        if (geminiReply != null && geminiReply.trim().isNotEmpty) {
+          return geminiReply.trim();
+        }
+      } catch (e) {
+        debugPrint('Gemini chat request failed: $e, falling back to local engine');
+      }
+    }
+
+    // 4. Fallback: Intelligent Context-Driven Fitness Engine
     return _generateContextualAiResponse(
       prompt: userPrompt,
       profile: profile,
@@ -115,6 +160,53 @@ class AiService {
       }
     }
 
+    // Direct Gemini API meal evaluation
+    if (SupabaseConfig.aiApiKey.isNotEmpty) {
+      try {
+        final prompt = '''
+Analyze this meal: "$mealText"
+User Goal: ${goal.goalType}
+Daily Target: ${goal.targetCalories} kcal, ${goal.targetProtein}g protein
+Already Consumed Today: ${nutrition.totalCalories.round()} kcal, ${nutrition.totalProtein.round()}g protein
+
+Return ONLY valid JSON with these exact keys:
+{
+  "meal_name": "short meal title",
+  "estimated_calories": number,
+  "estimated_protein": number,
+  "estimated_carbs": number,
+  "estimated_fat": number,
+  "is_goal_aligned": boolean,
+  "goal_verdict": "1-2 sentence verdict",
+  "pros": ["string", ...],
+  "improvements": ["string", ...],
+  "advice": "practical tip"
+}
+''';
+        final rawJson = await _callGemini(
+          systemInstruction: 'You are a sports nutritionist. Respond strictly with valid JSON matching the requested schema.',
+          contents: [
+            {
+              'role': 'user',
+              'parts': [
+                {'text': prompt},
+              ],
+            }
+          ],
+          expectJson: true,
+        );
+
+        if (rawJson != null && rawJson.trim().isNotEmpty) {
+          final parsed = _tryDecodeJsonMap(rawJson);
+          if (parsed != null) {
+            return AiFoodAnalysisResult.fromJson(parsed);
+          }
+        }
+      } catch (e) {
+        debugPrint('Gemini food analysis failed: $e');
+      }
+    }
+
     // Intelligent built-in nutritional parser and goal evaluator
     return _evaluateMealLocally(mealText, goal, nutrition);
   }
@@ -152,8 +244,141 @@ class AiService {
       }
     }
 
+    // Direct Gemini API physique analysis (supports base64 data URI when available)
+    if (SupabaseConfig.aiApiKey.isNotEmpty) {
+      try {
+        final parts = <Map<String, dynamic>>[
+          {
+            'text': '''
+Provide a respectful, constructive fitness physique & posture check.
+Pose: $poseType
+User Goal: ${goal.goalType}
+Experience Level: ${profile?.experienceLevel ?? 'Intermediate'}
+User Notes: ${notes ?? 'None'}
+
+Return ONLY valid JSON with these exact keys:
+{
+  "overall_observation": "string",
+  "muscle_development": {"Chest": "string", "Shoulders": "string", "Back": "string", "Arms": "string", "Core/Legs": "string"},
+  "symmetry_observation": "string",
+  "posture_observation": "string",
+  "strong_areas": ["string", ...],
+  "focus_areas": ["string", ...],
+  "recommendations": ["string", ...],
+  "disclaimer": "Visual feedback depends on lighting, angle, and pump; not a clinical scan."
+}
+'''
+          },
+        ];
+
+        if (photoUrl.startsWith('data:image/') && photoUrl.contains(';base64,')) {
+          final headerAndData = photoUrl.split(';base64,');
+          if (headerAndData.length == 2) {
+            final mimeType = headerAndData[0].replaceFirst('data:', '');
+            parts.add({
+              'inlineData': {
+                'mimeType': mimeType,
+                'data': headerAndData[1],
+              }
+            });
+          }
+        }
+
+        final rawJson = await _callGemini(
+          systemInstruction: 'You are a supportive bodybuilding & posture coach. Respond strictly with valid JSON.',
+          contents: [
+            {'role': 'user', 'parts': parts},
+          ],
+          expectJson: true,
+        );
+
+        if (rawJson != null && rawJson.trim().isNotEmpty) {
+          final parsed = _tryDecodeJsonMap(rawJson);
+          if (parsed != null) {
+            return AiPhotoAnalysisResult.fromJson(parsed);
+          }
+        }
+      } catch (e) {
+        debugPrint('Gemini photo analysis failed: $e');
+      }
+    }
+
     // Realistic, respectful visual analysis adhering to all prompt rules
     return _generatePhysiqueAnalysis(poseType, goal, profile, notes);
+  }
+
+  Future<String?> _callGemini({
+    required String systemInstruction,
+    required List<Map<String, dynamic>> contents,
+    bool expectJson = false,
+  }) async {
+    final apiKey = SupabaseConfig.aiApiKey;
+    if (apiKey.isEmpty) return null;
+
+    final modelsToTry = <String>{
+      SupabaseConfig.aiModel,
+      'gemini-flash-latest',
+    }.toList();
+
+    final body = <String, dynamic>{
+      'systemInstruction': {
+        'parts': [
+          {'text': systemInstruction},
+        ],
+      },
+      'contents': contents,
+      'generationConfig': <String, dynamic>{
+        'temperature': expectJson ? 0.2 : 0.7,
+        if (expectJson) 'responseMimeType': 'application/json',
+      },
+    };
+    final encodedBody = jsonEncode(body);
+
+    for (final model in modelsToTry) {
+      final uri = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey',
+      );
+      try {
+        final res = await http
+            .post(
+              uri,
+              headers: {'Content-Type': 'application/json'},
+              body: encodedBody,
+            )
+            .timeout(const Duration(seconds: 25));
+
+        debugPrint('[AI][Gemini] model=$model status=${res.statusCode}');
+
+        if (res.statusCode == 200) {
+          final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+          final candidates = decoded['candidates'] as List<dynamic>?;
+          if (candidates == null || candidates.isEmpty) continue;
+
+          final content = candidates.first['content'] as Map<String, dynamic>?;
+          final parts = content?['parts'] as List<dynamic>?;
+          if (parts == null || parts.isEmpty) continue;
+
+          return parts.map((p) => p['text']?.toString() ?? '').join('\n').trim();
+        }
+        debugPrint('[AI][Gemini] error body ($model, ${res.statusCode}): ${res.body}');
+      } catch (e) {
+        debugPrint('Gemini API exception ($model): $e');
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? _tryDecodeJsonMap(String raw) {
+    try {
+      var cleaned = raw.trim();
+      if (cleaned.startsWith('```')) {
+        cleaned = cleaned.replaceFirst(RegExp(r'^```(?:json)?\s*'), '');
+        cleaned = cleaned.replaceFirst(RegExp(r'\s*```$'), '');
+      }
+      final decoded = jsonDecode(cleaned);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return null;
   }
 
   // ========================================================

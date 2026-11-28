@@ -121,7 +121,9 @@ class SupabaseService {
           data: {'full_name': fullName},
         );
         if (res.user != null) {
+          debugPrint('[SUPABASE][Auth] signUp status=200 user=${res.user!.id}');
           if (res.session == null) {
+            debugPrint('[SUPABASE][Auth] signUp status=202 (email verification required)');
             throw EmailVerificationRequiredException(
               'Account created! Please check $email to verify your email address before signing in.',
             );
@@ -166,6 +168,7 @@ class SupabaseService {
           password: password,
         );
         if (res.user != null) {
+          debugPrint('[SUPABASE][Auth] signIn status=200 user=${res.user!.id}');
           await _local.setLoggedIn(true, userId: res.user!.id);
           await syncPendingOperations();
           return await getProfile();
@@ -1364,14 +1367,66 @@ class SupabaseService {
   // ==========================================
   // AI CHAT & SESSIONS
   // ==========================================
-  Future<List<AiChatMessage>> getChatMessages() async {
-    if (isConnected) {
+  Future<String> _getOrCreateChatSessionId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final uid = currentUserId ?? 'local-user-id';
+    final cacheKey = 'local_ai_chat_session_id_$uid';
+    String? sessionId = prefs.getString(cacheKey);
+
+    if (isConnected && _client?.auth.currentUser != null) {
       try {
+        final existing = await client
+            .from('ai_chat_sessions')
+            .select('id')
+            .eq('user_id', uid)
+            .order('created_at', ascending: true)
+            .limit(1)
+            .maybeSingle();
+
+        if (existing != null && existing['id'] != null) {
+          sessionId = existing['id'] as String;
+          await prefs.setString(cacheKey, sessionId);
+          return sessionId;
+        }
+
+        final newId = (sessionId != null && _isValidUuid(sessionId)) ? sessionId : _uuid.v4();
+        await client.from('ai_chat_sessions').upsert({
+          'id': newId,
+          'user_id': uid,
+          'title': 'Fitness Consultation',
+        });
+        await prefs.setString(cacheKey, newId);
+        return newId;
+      } catch (e) {
+        debugPrint('Error ensuring AI chat session in Supabase: $e');
+      }
+    }
+
+    if (sessionId == null || !_isValidUuid(sessionId)) {
+      sessionId = _uuid.v4();
+      await prefs.setString(cacheKey, sessionId);
+    }
+    return sessionId;
+  }
+
+  bool _isValidUuid(String val) {
+    final uuidRegex = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+    return uuidRegex.hasMatch(val);
+  }
+
+  Future<List<AiChatMessage>> getChatMessages() async {
+    if (isConnected && _client?.auth.currentUser != null) {
+      try {
+        final sessionId = await _getOrCreateChatSessionId();
         final data = await client
             .from('ai_chat_messages')
             .select()
+            .eq('session_id', sessionId)
             .order('created_at', ascending: true);
-        return (data as List<dynamic>).map((m) => AiChatMessage.fromJson(m)).toList();
+        final list = (data as List<dynamic>).map((m) => AiChatMessage.fromJson(m)).toList();
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('local_ai_chat', jsonEncode(list.map((m) => m.toJson()).toList()));
+        return list;
       } catch (e) {
         debugPrint('Error fetching chat messages from Supabase: $e');
       }
@@ -1388,25 +1443,44 @@ class SupabaseService {
   }
 
   Future<void> saveChatMessage(AiChatMessage message) async {
-    if (isConnected) {
+    final resolvedSessionId = _isValidUuid(message.sessionId)
+        ? message.sessionId
+        : await _getOrCreateChatSessionId();
+
+    final normalized = AiChatMessage(
+      id: _isValidUuid(message.id) ? message.id : _uuid.v4(),
+      sessionId: resolvedSessionId,
+      sender: message.sender,
+      message: message.message,
+      metadata: message.metadata,
+      createdAt: message.createdAt,
+    );
+
+    if (isConnected && _client?.auth.currentUser != null) {
       try {
-        await client.from('ai_chat_messages').upsert(message.toJson());
+        await client.from('ai_chat_messages').upsert(normalized.toJson());
       } catch (e) {
         debugPrint('Error saving chat message to Supabase: $e');
       }
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final list = await getChatMessages();
-    list.add(message);
+    final raw = prefs.getString('local_ai_chat');
+    List<AiChatMessage> list = [];
+    if (raw != null) {
+      try {
+        list = (jsonDecode(raw) as List<dynamic>).map((m) => AiChatMessage.fromJson(m)).toList();
+      } catch (_) {}
+    }
+    list.add(normalized);
     await prefs.setString('local_ai_chat', jsonEncode(list.map((m) => m.toJson()).toList()));
   }
 
   Future<void> clearChatMessages() async {
-    final uid = currentUserId;
-    if (isConnected && uid != null) {
+    if (isConnected && _client?.auth.currentUser != null) {
       try {
-        await client.from('ai_chat_messages').delete().eq('user_id', uid);
+        final sessionId = await _getOrCreateChatSessionId();
+        await client.from('ai_chat_messages').delete().eq('session_id', sessionId);
       } catch (e) {
         debugPrint('Error clearing chat messages in Supabase: $e');
       }
@@ -1499,6 +1573,7 @@ class SupabaseService {
       if (remaining.isEmpty) {
         await _local.markSyncedNow();
       }
+      debugPrint('[SUPABASE][Sync] status=${remaining.isEmpty ? 200 : 207} synced=$syncedCount remaining=${remaining.length}');
     } finally {
       _local.isSyncing.value = false;
     }
