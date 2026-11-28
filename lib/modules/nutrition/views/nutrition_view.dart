@@ -222,20 +222,22 @@ class NutritionView extends GetView<NutritionController> {
                 if (isWide)
                   SliverPadding(
                     padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 4),
-                    sliver: SliverGrid(
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 520,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        mainAxisExtent: 220,
-                      ),
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final category = categories[index];
-                          final categoryEntries = log?.entries.where((e) => e.mealType == category).toList() ?? [];
-                          return _buildMealCategoryCard(context, category, categoryEntries);
+                    sliver: SliverToBoxAdapter(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final colWidth = (constraints.maxWidth - 12) / 2;
+                          return Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: categories.map((category) {
+                              final categoryEntries = log?.entries.where((e) => e.mealType == category).toList() ?? [];
+                              return SizedBox(
+                                width: colWidth,
+                                child: _buildMealCategoryCard(context, category, categoryEntries),
+                              );
+                            }).toList(),
+                          );
                         },
-                        childCount: categories.length,
                       ),
                     ),
                   )

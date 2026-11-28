@@ -400,22 +400,28 @@ class ActiveWorkoutView extends GetView<WorkoutController> {
                       const SizedBox(height: 3),
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.cardSolidLight,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: AppColors.borderLight),
-                            ),
-                            child: Text(
-                              ex.targetMuscle?.toUpperCase() ?? 'GENERAL',
-                              style: const TextStyle(fontSize: 9, color: AppColors.cyan, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.cardSolidLight,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: AppColors.borderLight),
+                              ),
+                              child: Text(
+                                ex.targetMuscle?.toUpperCase() ?? 'GENERAL',
+                                style: const TextStyle(fontSize: 9, color: AppColors.cyan, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 6),
-                          const Text(
-                            '• 3D Anatomy',
-                            style: TextStyle(fontSize: 10, color: AppColors.accent, fontWeight: FontWeight.bold),
+                          const Flexible(
+                            child: Text(
+                              '• 3D Anatomy',
+                              style: TextStyle(fontSize: 10, color: AppColors.accent, fontWeight: FontWeight.bold),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),
@@ -509,22 +515,27 @@ class ActiveWorkoutView extends GetView<WorkoutController> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.layers_rounded, size: 16, color: AppColors.cyan),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'NUMBER OF SETS',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textSecondary,
-                        letterSpacing: 0.5,
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.layers_rounded, size: 16, color: AppColors.cyan),
+                      const SizedBox(width: 8),
+                      const Flexible(
+                        child: Text(
+                          'NUMBER OF SETS',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textSecondary,
+                            letterSpacing: 0.5,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -667,14 +678,18 @@ class ActiveWorkoutView extends GetView<WorkoutController> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${ex.sets.where((s) => s.isCompleted).length} of ${ex.sets.length} sets completed',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: ex.sets.every((s) => s.isCompleted) ? AppColors.emerald : AppColors.textMuted,
+                Expanded(
+                  child: Text(
+                    '${ex.sets.where((s) => s.isCompleted).length} of ${ex.sets.length} sets completed',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: ex.sets.every((s) => s.isCompleted) ? AppColors.emerald : AppColors.textMuted,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   ex.sets.length == 1 ? '1 Set Target' : '${ex.sets.length} Sets Target',
                   style: const TextStyle(fontSize: 11, color: AppColors.cyan, fontWeight: FontWeight.bold),

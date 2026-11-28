@@ -5,10 +5,10 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/controllers/unit_controller.dart';
 import '../../../core/utils/responsive.dart';
-import '../../../core/widgets/muscle_map_widget.dart';
+import '../../../core/widgets/barbell_plate_calculator_card.dart';
 import '../../../core/widgets/perspective_card.dart';
 import '../../../core/widgets/animated_counter.dart';
-import '../../../core/widgets/three_d_equipment_viewer.dart';
+import '../../../core/widgets/three_d_muscle_anatomy_viewer.dart';
 import '../../../routes/app_routes.dart';
 import '../controllers/progress_controller.dart';
 import '../../../data/models/body_weight_model.dart';
@@ -188,11 +188,11 @@ class ProgressView extends GetView<ProgressController> {
                   ),
                 ),
 
-                // 3D Equipment Biomechanics Lab
+                // Interactive Barbell Plate Calculator (Real Gym Utility)
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 6),
-                  sliver: SliverToBoxAdapter(
-                    child: _build3DEquipmentCard(context),
+                  sliver: const SliverToBoxAdapter(
+                    child: BarbellPlateCalculatorCard(),
                   ),
                 ),
 
@@ -400,13 +400,7 @@ class ProgressView extends GetView<ProgressController> {
 
   Widget _buildPrShowcase(BuildContext context) {
     final unitCtrl = UnitController.to;
-
-    final prs = [
-      {'lift': 'BENCH PRESS', 'kg': 100.0, 'icon': Icons.fitness_center_rounded, 'color': AppColors.accent},
-      {'lift': 'BACK SQUAT', 'kg': 140.0, 'icon': Icons.accessibility_new_rounded, 'color': AppColors.cyan},
-      {'lift': 'DEADLIFT', 'kg': 180.0, 'icon': Icons.bolt_rounded, 'color': AppColors.orange},
-      {'lift': 'OHP', 'kg': 65.0, 'icon': Icons.arrow_upward_rounded, 'color': AppColors.emerald},
-    ];
+    final prs = controller.realExercisePrs;
 
     return PerspectiveCard(
       borderRadius: BorderRadius.circular(16),
@@ -426,32 +420,39 @@ class ProgressView extends GetView<ProgressController> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: AppColors.accent.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.emoji_events_rounded, color: AppColors.accent, size: 18),
                       ),
-                      child: const Icon(Icons.emoji_events_rounded, color: AppColors.accent, size: 18),
-                    ),
-                    const SizedBox(width: 10),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'STRENGTH MILESTONES (1RM)',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.textPrimary, letterSpacing: 0.8),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'STRENGTH MILESTONES (1RM)',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.textPrimary, letterSpacing: 0.8),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              'Personal records tracked via progressive overload',
+                              style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
-                        Text(
-                          'Personal records tracked via progressive overload',
-                          style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
-                        ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
@@ -467,7 +468,34 @@ class ProgressView extends GetView<ProgressController> {
               ],
             ),
             const SizedBox(height: 16),
-            LayoutBuilder(
+            if (prs.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 14),
+                decoration: BoxDecoration(
+                  color: AppColors.cardSolidLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderLight),
+                ),
+                child: Column(
+                  children: const [
+                    Icon(Icons.emoji_events_outlined, color: AppColors.textMuted, size: 28),
+                    SizedBox(height: 8),
+                    Text(
+                      'No personal records logged yet',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Complete weighted sets in an active workout to record your real PRs automatically.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    ),
+                  ],
+                ),
+              )
+            else
+              LayoutBuilder(
               builder: (context, constraints) {
                 final isCompact = constraints.maxWidth < 500;
                 return Wrap(
@@ -537,141 +565,18 @@ class ProgressView extends GetView<ProgressController> {
     );
   }
 
-  Widget _build3DEquipmentCard(BuildContext context) {
-    return PerspectiveCard(
-      borderRadius: BorderRadius.circular(16),
-      elevation: 10,
-      glowColor: AppColors.cyan,
-      maxTiltAngle: 0.04,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: AppColors.cardSolid,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: AppColors.cyan.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(Icons.view_in_ar_rounded, color: AppColors.cyan, size: 18),
-                    ),
-                    const SizedBox(width: 10),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '3D BIOMECHANICS & EQUIPMENT LAB',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.textPrimary, letterSpacing: 0.8),
-                        ),
-                        Text(
-                          'Interactive 360° tactile projection • Touch and drag to inspect',
-                          style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardSolidLight,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.cyan.withValues(alpha: 0.4)),
-                  ),
-                  child: const Text(
-                    'REAL 3D',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: AppColors.cyan, letterSpacing: 0.5),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth > 580;
-                final viewer = Center(
-                  child: ThreeDEquipmentViewer(
-                    size: isWide ? 220 : 190,
-                    primaryColor: AppColors.accent,
-                  ),
-                );
-
-                final details = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _build3DSpecTile(Icons.rotate_90_degrees_cw_rounded, '360° Free Rotation', 'Drag horizontally or vertically in real-time', AppColors.accent),
-                    const SizedBox(height: 10),
-                    _build3DSpecTile(Icons.view_in_ar_outlined, 'Holographic Wireframe', 'Double-tap to switch between shaded & neon HUD', AppColors.cyan),
-                    const SizedBox(height: 10),
-                    _build3DSpecTile(Icons.layers_rounded, 'Perspective Projection', '3D Matrix transformation with dynamic face shading', AppColors.emerald),
-                  ],
-                );
-
-                if (isWide) {
-                  return Row(
-                    children: [
-                      viewer,
-                      const SizedBox(width: 20),
-                      Expanded(child: details),
-                    ],
-                  );
-                } else {
-                  return Column(
-                    children: [
-                      viewer,
-                      const SizedBox(height: 16),
-                      details,
-                    ],
-                  );
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _build3DSpecTile(IconData icon, String title, String subtitle, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.cardSolidLight,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildMuscleFrequencyCard() {
+    final splitSets = controller.weeklySplitCategorySets;
+    final totalSets = controller.weeklyTotalCompletedSets;
+    final heatmapMapping = controller.weeklyMuscleHeatmapMapping;
+
+    final categoryColors = <String, Color>{
+      'Push (Chest & Triceps)': AppColors.accent,
+      'Pull (Back & Biceps)': AppColors.cyan,
+      'Legs (Quads, Hams & Glutes)': AppColors.emerald,
+      'Shoulders & Core': AppColors.amber,
+    };
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -684,65 +589,104 @@ class ProgressView extends GetView<ProgressController> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'WEEKLY MUSCLE ACTIVATION',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.textPrimary, letterSpacing: 0.8),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Anatomical volume distribution across major muscle groups',
-                    style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
-                  ),
-                ],
-              ),
-              Icon(Icons.hub_rounded, size: 18, color: AppColors.cyan),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
             children: [
-              const MuscleMapWidget(
-                targetMuscle: 'Chest',
-                width: 90,
-                height: 120,
-                showLabel: false,
-                compact: true,
-                activeColor: AppColors.accent,
-              ),
-              const SizedBox(width: 16),
               Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildMuscleFrequencyBar('Chest & Triceps (Push)', 0.85, AppColors.accent),
-                    const SizedBox(height: 8),
-                    _buildMuscleFrequencyBar('Back & Biceps (Pull)', 0.70, AppColors.cyan),
-                    const SizedBox(height: 8),
-                    _buildMuscleFrequencyBar('Quadriceps & Hamstrings (Legs)', 0.90, AppColors.emerald),
-                    const SizedBox(height: 8),
-                    _buildMuscleFrequencyBar('Deltoids & Trapezius', 0.60, AppColors.amber),
+                    const Text(
+                      'WEEKLY 3D MUSCLE ACTIVATION',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.textPrimary, letterSpacing: 0.8),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      totalSets > 0
+                          ? 'Real-time 3D heatmap from your $totalSets completed sets (last 7 days)'
+                          : 'Complete workouts this week to illuminate your 3D muscle heatmap',
+                      style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.cardSolidLight,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  '$totalSets SETS',
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: AppColors.accent),
+                ),
+              ),
             ],
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isWide = constraints.maxWidth > 540;
+              final viewer = ThreeDMuscleAnatomyViewer(
+                mapping: heatmapMapping,
+                height: 235,
+              );
+              final bars = Column(
+                children: splitSets.entries.map((entry) {
+                  final ratio = totalSets > 0 ? (entry.value / totalSets).clamp(0.0, 1.0) : 0.0;
+                  final col = categoryColors[entry.key] ?? AppColors.accent;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _buildMuscleFrequencyBar(entry.key, entry.value, ratio, col),
+                  );
+                }).toList(),
+              );
+
+              if (isWide) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(width: 240, child: viewer),
+                    const SizedBox(width: 18),
+                    Expanded(child: bars),
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  viewer,
+                  const SizedBox(height: 16),
+                  bars,
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMuscleFrequencyBar(String name, double percent, Color color) {
+  Widget _buildMuscleFrequencyBar(String name, int setCount, double percent, Color color) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(name, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
-            Text('${(percent * 100).toInt()}%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+            Expanded(
+              child: Text(
+                name,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$setCount sets (${(percent * 100).toInt()}%)',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color),
+            ),
           ],
         ),
         const SizedBox(height: 4),

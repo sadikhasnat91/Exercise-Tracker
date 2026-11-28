@@ -169,200 +169,215 @@ class _PlanBuilderViewState extends State<PlanBuilderView> {
       body: SafeArea(
         child: ResponsiveCenter(
           maxWidth: 950,
-          child: Column(
-          children: [
-            // Plan Meta Header (Name & Split type)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: GlassCard(
-                padding: const EdgeInsets.all(16),
-                borderColor: AppColors.borderLight,
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: nameController,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                      decoration: const InputDecoration(
-                        labelText: 'Plan Name',
-                        hintText: 'e.g. 4-Day Strength & Hypertrophy',
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedSplit,
-                      dropdownColor: AppColors.cardSolid,
-                      style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
-                      decoration: const InputDecoration(
-                        labelText: 'Split Style',
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 'Push/Pull/Legs', child: Text('Push / Pull / Legs (PPL)')),
-                        DropdownMenuItem(value: 'Upper/Lower', child: Text('Upper / Lower')),
-                        DropdownMenuItem(value: 'Full Body', child: Text('Full Body')),
-                        DropdownMenuItem(value: 'Bro Split', child: Text('Bro Split (One muscle/day)')),
-                        DropdownMenuItem(value: 'Custom', child: Text('Custom Workout Split')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            selectedSplit = val;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: descriptionController,
-                      style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Plan Notes / Instructions',
-                        hintText: 'e.g. Focus on muscle growth. Keep two reps in reserve on working sets.',
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Training Days Horizontal Tabs Bar
-            Container(
-              height: 50,
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                children: [
-                  ...days.asMap().entries.map((entry) {
-                    final idx = entry.key;
-                    final day = entry.value;
-                    final isSelected = currentDayIndex == idx;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            currentDayIndex = idx;
-                          });
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSelected ? AppColors.accent : AppColors.cardSolid,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSelected ? AppColors.accent : AppColors.border,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Text(
-                                day.dayName,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                  color: isSelected ? const Color(0xFF0C0D12) : AppColors.textSecondary,
-                                ),
-                              ),
-                              if (isSelected && days.length > 1) ...[
-                                const SizedBox(width: 6),
-                                GestureDetector(
-                                  onTap: () => _confirmDeleteDay(idx),
-                                  child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF0C0D12)),
-                                ),
-                              ],
-                            ],
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              // Plan Meta Header (Name & Split type)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: GlassCard(
+                    padding: const EdgeInsets.all(16),
+                    borderColor: AppColors.borderLight,
+                    child: Column(
+                      children: [
+                        TextField(
+                          controller: nameController,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                          decoration: const InputDecoration(
+                            labelText: 'Plan Name',
+                            hintText: 'e.g. 4-Day Strength & Hypertrophy',
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           ),
                         ),
-                      ),
-                    );
-                  }),
-                  // Add Day button
-                  ActionChip(
-                    backgroundColor: AppColors.cardSolid,
-                    side: const BorderSide(color: AppColors.borderFocus),
-                    avatar: const Icon(Icons.add, size: 16, color: AppColors.accent),
-                    label: const Text('Add Day', style: TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
-                    onPressed: _showAddDayDialog,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Active Day Notes Banner
-            if (activeDay != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                child: GestureDetector(
-                  onTap: () => _editDayNotes(activeDay),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.cardSolidLight,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.5)),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedSplit,
+                          dropdownColor: AppColors.cardSolid,
+                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                          decoration: const InputDecoration(
+                            labelText: 'Split Style',
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'Push/Pull/Legs', child: Text('Push / Pull / Legs (PPL)')),
+                            DropdownMenuItem(value: 'Upper/Lower', child: Text('Upper / Lower')),
+                            DropdownMenuItem(value: 'Full Body', child: Text('Full Body')),
+                            DropdownMenuItem(value: 'Bro Split', child: Text('Bro Split (One muscle/day)')),
+                            DropdownMenuItem(value: 'Custom', child: Text('Custom Workout Split')),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() {
+                                selectedSplit = val;
+                              });
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: descriptionController,
+                          style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+                          maxLines: 2,
+                          decoration: const InputDecoration(
+                            labelText: 'Plan Notes / Instructions',
+                            hintText: 'e.g. Focus on muscle growth. Keep two reps in reserve on working sets.',
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+                ),
+              ),
+
+              // Training Days Horizontal Tabs Bar
+              SliverToBoxAdapter(
+                child: Container(
+                  height: 50,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    children: [
+                      ...days.asMap().entries.map((entry) {
+                        final idx = entry.key;
+                        final day = entry.value;
+                        final isSelected = currentDayIndex == idx;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                currentDayIndex = idx;
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 250),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: isSelected ? AppColors.accent : AppColors.cardSolid,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: isSelected ? AppColors.accent : AppColors.border,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    day.dayName,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                      color: isSelected ? const Color(0xFF0C0D12) : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  if (isSelected && days.length > 1) ...[
+                                    const SizedBox(width: 6),
+                                    GestureDetector(
+                                      onTap: () => _confirmDeleteDay(idx),
+                                      child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF0C0D12)),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                      // Add Day button
+                      ActionChip(
+                        backgroundColor: AppColors.cardSolid,
+                        side: const BorderSide(color: AppColors.borderFocus),
+                        avatar: const Icon(Icons.add, size: 16, color: AppColors.accent),
+                        label: const Text('Add Day', style: TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+                        onPressed: _showAddDayDialog,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 8)),
+
+              // Active Day Notes Banner
+              if (activeDay != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                    child: GestureDetector(
+                      onTap: () => _editDayNotes(activeDay),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.cardSolidLight,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.5)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.sticky_note_2_outlined, size: 16, color: AppColors.cyan),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                (activeDay.notes != null && activeDay.notes!.isNotEmpty)
+                                    ? '${activeDay.dayName} Notes: "${activeDay.notes}"'
+                                    : 'Add notes for ${activeDay.dayName} (e.g. Warm up rules, tempo...)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: (activeDay.notes != null && activeDay.notes!.isNotEmpty)
+                                      ? AppColors.textSecondary
+                                      : AppColors.textMuted,
+                                  fontStyle: (activeDay.notes != null && activeDay.notes!.isNotEmpty)
+                                      ? FontStyle.normal
+                                      : FontStyle.italic,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const Icon(Icons.edit_outlined, size: 14, color: AppColors.textMuted),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Active Day Exercises List Header
+              if (activeDay != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Icon(Icons.sticky_note_2_outlined, size: 16, color: AppColors.cyan),
-                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            (activeDay.notes != null && activeDay.notes!.isNotEmpty)
-                                ? '${activeDay.dayName} Notes: "${activeDay.notes}"'
-                                : 'Add notes for ${activeDay.dayName} (e.g. Warm up rules, tempo...)',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: (activeDay.notes != null && activeDay.notes!.isNotEmpty)
-                                  ? AppColors.textSecondary
-                                  : AppColors.textMuted,
-                              fontStyle: (activeDay.notes != null && activeDay.notes!.isNotEmpty)
-                                  ? FontStyle.normal
-                                  : FontStyle.italic,
-                            ),
-                            maxLines: 1,
+                            '${activeDay.exercises.length} Planned Exercises',
+                            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.bold),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const Icon(Icons.edit_outlined, size: 14, color: AppColors.textMuted),
+                        TextButton.icon(
+                          onPressed: () => _openDynamicExerciseBuilder(activeDay),
+                          icon: const Icon(Icons.add_circle_outline_rounded, size: 16, color: AppColors.cyan),
+                          label: const Text('Add Exercise', style: TextStyle(color: AppColors.cyan, fontSize: 13, fontWeight: FontWeight.bold)),
+                        ),
                       ],
                     ),
                   ),
                 ),
-              ),
 
-            // Active Day Exercises List Header
-            if (activeDay != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${activeDay.exercises.length} Planned Exercises',
-                      style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.bold),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _openDynamicExerciseBuilder(activeDay),
-                      icon: const Icon(Icons.add_circle_outline_rounded, size: 16, color: AppColors.cyan),
-                      label: const Text('Add Exercise', style: TextStyle(color: AppColors.cyan, fontSize: 13, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ),
-
-            // Exercises Reorderable List
-            Expanded(
-              child: activeDay == null || activeDay.exercises.isEmpty
-                  ? Center(
+              // Exercises List
+              if (activeDay == null || activeDay.exercises.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -371,11 +386,13 @@ class _PlanBuilderViewState extends State<PlanBuilderView> {
                           const Text(
                             'No exercises added for this day yet',
                             style: TextStyle(color: AppColors.textSecondary, fontSize: 15, fontWeight: FontWeight.bold),
+                            textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 6),
                           const Text(
                             'Tap "+ Add Exercise" to type exercise name and generate sets.',
                             style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                            textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton.icon(
@@ -391,38 +408,47 @@ class _PlanBuilderViewState extends State<PlanBuilderView> {
                           ),
                         ],
                       ),
-                    )
-                  : ListView.builder(
-                      key: ValueKey('list_${activeDay.id}'),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-                      itemCount: activeDay.exercises.length,
-                      itemBuilder: (context, exIdx) {
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, exIdx) {
                         final ex = activeDay.exercises[exIdx];
                         final cardKey = 'card_${activeDay.id}_${exIdx}_${ex.id}';
                         return _buildPlannedExerciseCard(activeDay, ex, exIdx, ValueKey(cardKey));
                       },
+                      childCount: activeDay.exercises.length,
                     ),
-            ),
-
-            // Bottom Save Button
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.cardSolid,
-                border: Border(top: BorderSide(color: AppColors.borderLight.withValues(alpha: 0.4))),
-              ),
-              child: CustomButton(
-                text: 'SAVE WORKOUT PLAN',
-                icon: Icons.check_circle_outline_rounded,
-                onPressed: _savePlan,
-                height: 48,
-              ),
-            ),
-          ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: ResponsiveCenter(
+          maxWidth: 950,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.cardSolid,
+              border: Border(top: BorderSide(color: AppColors.borderLight.withValues(alpha: 0.4))),
+            ),
+            child: CustomButton(
+              text: 'SAVE WORKOUT PLAN',
+              icon: Icons.check_circle_outline_rounded,
+              onPressed: _savePlan,
+              height: 48,
+            ),
+          ),
+        ),
+      ),
+    );
 }
 
   Widget _buildPlannedExerciseCard(RoutineDay day, RoutineDayExercise ex, int exIdx, Key key) {

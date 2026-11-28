@@ -493,19 +493,21 @@ class WorkoutRoutinesView extends GetView<WorkoutController> {
     if (isWide) {
       return SliverPadding(
         padding: EdgeInsets.symmetric(horizontal: hPadding),
-        sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 520,
-            mainAxisExtent: 180,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-          ),
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final ex = day.exercises[index];
-              return _buildExerciseCard(context, ex);
+        sliver: SliverToBoxAdapter(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final colWidth = (constraints.maxWidth - 12) / 2;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: day.exercises.map((ex) {
+                  return SizedBox(
+                    width: colWidth,
+                    child: _buildExerciseCard(context, ex),
+                  );
+                }).toList(),
+              );
             },
-            childCount: day.exercises.length,
           ),
         ),
       );
