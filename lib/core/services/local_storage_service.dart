@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/concurrency_utils.dart';
 
 /// Represents an offline/pending mutation waiting to synchronize with Supabase.
 class PendingSyncOp {
   final String id;
   final String userId;
-  final String entityType; // profile, goal, exercise, routine, routine_delete, session, session_delete, weight, weight_delete, food, food_delete, reminder, reminder_delete
+  final String entityType; // profile, goal, exercise, program, routine, session, weight, food, reminder
   final String action; // upsert | delete
   final Map<String, dynamic> payload;
   final DateTime createdAt;
@@ -44,13 +45,14 @@ class PendingSyncOp {
 }
 
 /// Dedicated local persistence layer backed by SharedPreferences.
-/// Keeps lightweight settings, user-scoped offline caches, and pending sync queue.
+/// Serializes queue mutations via [AsyncLock] to prevent concurrent race conditions.
 class LocalStorageService {
   static final LocalStorageService _instance = LocalStorageService._internal();
   factory LocalStorageService() => _instance;
   LocalStorageService._internal();
 
   SharedPreferences? _prefs;
+  final AsyncLock _queueLock = AsyncLock();
   final pendingCount = 0.obs;
   final isSyncing = false.obs;
   final lastSyncAt = Rxn<DateTime>();
@@ -122,7 +124,7 @@ class LocalStorageService {
   }
 
   // ==========================================
-  // PENDING SYNC QUEUE MANAGEMENT
+  // PENDING SYNC QUEUE MANAGEMENT (LOCK-PROTECTED)
   // ==========================================
   static const String _pendingQueueKey = 'pending_sync_queue';
 
@@ -139,20 +141,26 @@ class LocalStorageService {
     }
   }
 
-  Future<void> enqueuePendingSync(PendingSyncOp op) async {
-    final p = await prefs;
-    final ops = await getPendingSyncOps();
-    // Deduplicate: replace any earlier pending operation for same entityType + id
-    ops.removeWhere((existing) => existing.entityType == op.entityType && existing.id == op.id);
-    ops.add(op);
-    await p.setString(_pendingQueueKey, jsonEncode(ops.map((e) => e.toJson()).toList()));
-    pendingCount.value = ops.length;
+  Future<void> enqueuePendingSync(PendingSyncOp op) {
+    return _queueLock.synchronized(() async {
+      final p = await prefs;
+      final ops = await getPendingSyncOps();
+      // Deduplicate: replace any earlier pending operation for same userId + entityType + id
+      ops.removeWhere(
+        (existing) => existing.userId == op.userId && existing.entityType == op.entityType && existing.id == op.id,
+      );
+      ops.add(op);
+      await p.setString(_pendingQueueKey, jsonEncode(ops.map((e) => e.toJson()).toList()));
+      pendingCount.value = ops.length;
+    });
   }
 
-  Future<void> replacePendingSyncOps(List<PendingSyncOp> ops) async {
-    final p = await prefs;
-    await p.setString(_pendingQueueKey, jsonEncode(ops.map((e) => e.toJson()).toList()));
-    pendingCount.value = ops.length;
+  Future<void> replacePendingSyncOps(List<PendingSyncOp> ops) {
+    return _queueLock.synchronized(() async {
+      final p = await prefs;
+      await p.setString(_pendingQueueKey, jsonEncode(ops.map((e) => e.toJson()).toList()));
+      pendingCount.value = ops.length;
+    });
   }
 
   Future<void> markSyncedNow() async {
@@ -162,4 +170,3 @@ class LocalStorageService {
     lastSyncAt.value = now;
   }
 }
-

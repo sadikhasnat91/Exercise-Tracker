@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../config/supabase_config.dart';
+import '../utils/concurrency_utils.dart';
 import 'supabase_service.dart';
 import '../../data/models/user_profile_model.dart';
 import '../../data/models/fitness_goal_model.dart';
@@ -12,12 +14,47 @@ import '../../data/models/body_weight_model.dart';
 import '../../data/models/ai_chat_model.dart';
 import '../controllers/unit_controller.dart';
 
+class _TransientHttpException implements Exception {
+  final int statusCode;
+  final String message;
+  _TransientHttpException(this.statusCode, this.message);
+  @override
+  String toString() => 'TransientHttpException($statusCode): $message';
+}
+
 class AiService {
   static final AiService _instance = AiService._internal();
   factory AiService() => _instance;
   AiService._internal();
 
   final _supabase = SupabaseService();
+  final http.Client _httpClient = http.Client();
+
+  Future<http.Response> _postWithRetry(
+    Uri uri, {
+    required Map<String, String> headers,
+    required String body,
+    Duration timeout = const Duration(seconds: 20),
+  }) {
+    return RetryPolicy.execute<http.Response>(
+      () async {
+        final response = await _httpClient
+            .post(uri, headers: headers, body: body)
+            .timeout(timeout);
+        if (response.statusCode == 429 ||
+            response.statusCode == 502 ||
+            response.statusCode == 503 ||
+            response.statusCode == 504) {
+          throw _TransientHttpException(response.statusCode, 'Upstream busy');
+        }
+        return response;
+      },
+      maxAttempts: 2,
+      initialDelay: const Duration(milliseconds: 350),
+      timeout: timeout + const Duration(seconds: 2),
+      shouldRetry: (err) => err is _TransientHttpException || RetryPolicy.isDefaultRetryable(err),
+    );
+  }
 
   // ========================================================
   // 1. CHAT WITH AI ASSISTANT (CONTEXT-AWARE)
@@ -26,13 +63,22 @@ class AiService {
     required String userPrompt,
     required List<AiChatMessage> conversationHistory,
   }) async {
-    // 1. Gather all actual user context from Supabase / local store
-    final profile = await _supabase.getProfile();
-    final goal = await _supabase.getGoal();
-    final routines = await _supabase.getRoutines();
-    final sessions = await _supabase.getWorkoutSessions();
-    final nutrition = await _supabase.getNutritionLog(DateTime.now());
-    final weightLogs = await _supabase.getBodyWeightLogs();
+    // 1. Gather all actual user context in parallel from coalesced caches
+    final now = DateTime.now();
+    final contextResults = await Future.wait<dynamic>([
+      _supabase.getProfile(),
+      _supabase.getGoal(),
+      _supabase.getRoutines(),
+      _supabase.getWorkoutSessions(),
+      _supabase.getNutritionLog(now),
+      _supabase.getBodyWeightLogs(),
+    ]);
+    final profile = contextResults[0] as UserProfile?;
+    final goal = contextResults[1] as FitnessGoal;
+    final routines = contextResults[2] as List<WorkoutRoutine>;
+    final sessions = contextResults[3] as List<WorkoutSession>;
+    final nutrition = contextResults[4] as NutritionLog;
+    final weightLogs = contextResults[5] as List<BodyWeightLog>;
 
     final userContext = _buildUserContextPayload(
       profile: profile,
@@ -46,7 +92,7 @@ class AiService {
     // 2. If an Edge Function or AI API endpoint is configured, try calling it
     if (SupabaseConfig.aiEdgeFunctionUrl.isNotEmpty) {
       try {
-        final res = await http.post(
+        final res = await _postWithRetry(
           Uri.parse(SupabaseConfig.aiEdgeFunctionUrl),
           headers: {
             'Content-Type': 'application/json',
@@ -58,7 +104,8 @@ class AiService {
             'userContext': userContext,
             'history': conversationHistory.map((m) => {'role': m.sender, 'content': m.message}).toList(),
           }),
-        ).timeout(const Duration(seconds: 15));
+          timeout: const Duration(seconds: 15),
+        );
 
         if (res.statusCode == 200) {
           debugPrint('[AI][Edge] POST ${SupabaseConfig.aiEdgeFunctionUrl} -> status=${res.statusCode}');
@@ -133,13 +180,17 @@ class AiService {
   Future<AiFoodAnalysisResult> analyzeMeal({
     required String mealText,
   }) async {
-    final goal = await _supabase.getGoal();
-    final nutrition = await _supabase.getNutritionLog(DateTime.now());
+    final results = await Future.wait<dynamic>([
+      _supabase.getGoal(),
+      _supabase.getNutritionLog(DateTime.now()),
+    ]);
+    final goal = results[0] as FitnessGoal;
+    final nutrition = results[1] as NutritionLog;
 
     // Try edge function if available
     if (SupabaseConfig.aiEdgeFunctionUrl.isNotEmpty) {
       try {
-        final res = await http.post(
+        final res = await _postWithRetry(
           Uri.parse('${SupabaseConfig.aiEdgeFunctionUrl}/analyze-meal'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
@@ -150,7 +201,8 @@ class AiService {
             'consumedToday': nutrition.totalCalories,
             'consumedProteinToday': nutrition.totalProtein,
           }),
-        ).timeout(const Duration(seconds: 12));
+          timeout: const Duration(seconds: 12),
+        );
 
         if (res.statusCode == 200) {
           return AiFoodAnalysisResult.fromJson(jsonDecode(res.body));
@@ -219,12 +271,16 @@ Return ONLY valid JSON with these exact keys:
     required String poseType,
     String? notes,
   }) async {
-    final goal = await _supabase.getGoal();
-    final profile = await _supabase.getProfile();
+    final results = await Future.wait<dynamic>([
+      _supabase.getGoal(),
+      _supabase.getProfile(),
+    ]);
+    final goal = results[0] as FitnessGoal;
+    final profile = results[1] as UserProfile?;
 
     if (SupabaseConfig.aiEdgeFunctionUrl.isNotEmpty) {
       try {
-        final res = await http.post(
+        final res = await _postWithRetry(
           Uri.parse('${SupabaseConfig.aiEdgeFunctionUrl}/analyze-physique'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
@@ -234,7 +290,8 @@ Return ONLY valid JSON with these exact keys:
             'goal': goal.goalType,
             'experience': profile?.experienceLevel ?? 'Intermediate',
           }),
-        ).timeout(const Duration(seconds: 15));
+          timeout: const Duration(seconds: 15),
+        );
 
         if (res.statusCode == 200) {
           return AiPhotoAnalysisResult.fromJson(jsonDecode(res.body));
@@ -339,13 +396,12 @@ Return ONLY valid JSON with these exact keys:
         'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey',
       );
       try {
-        final res = await http
-            .post(
-              uri,
-              headers: {'Content-Type': 'application/json'},
-              body: encodedBody,
-            )
-            .timeout(const Duration(seconds: 25));
+        final res = await _postWithRetry(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: encodedBody,
+          timeout: const Duration(seconds: 25),
+        );
 
         debugPrint('[AI][Gemini] model=$model status=${res.statusCode}');
 
@@ -385,11 +441,15 @@ Return ONLY valid JSON with these exact keys:
   // 4. DAILY AI FITNESS SUMMARY
   // ========================================================
   Future<DailyFitnessSummaryResult> generateDailySummary() async {
-    final goal = await _supabase.getGoal();
-    final nutrition = await _supabase.getNutritionLog(DateTime.now());
-    final sessions = await _supabase.getWorkoutSessions();
-
     final now = DateTime.now();
+    final results = await Future.wait<dynamic>([
+      _supabase.getGoal(),
+      _supabase.getNutritionLog(now),
+      _supabase.getWorkoutSessions(),
+    ]);
+    final goal = results[0] as FitnessGoal;
+    final nutrition = results[1] as NutritionLog;
+    final sessions = results[2] as List<WorkoutSession>;
     final todaySession = sessions.cast<WorkoutSession?>().firstWhere(
       (s) => s != null && s.startedAt.year == now.year && s.startedAt.month == now.month && s.startedAt.day == now.day,
       orElse: () => null,

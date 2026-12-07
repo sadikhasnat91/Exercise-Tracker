@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/controllers/unit_controller.dart';
 import '../../../core/utils/responsive.dart';
-import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../data/models/workout_routine_model.dart';
+import '../../../routes/app_routes.dart';
 import '../controllers/workout_controller.dart';
-import 'dynamic_exercise_builder_sheet.dart';
 
 class PlanBuilderView extends StatefulWidget {
   final WorkoutRoutine? initialRoutine;
@@ -20,104 +19,50 @@ class PlanBuilderView extends StatefulWidget {
 }
 
 class _PlanBuilderViewState extends State<PlanBuilderView> {
-  late WorkoutController controller;
-  late UnitController unitController;
-  Worker? _unitWorker;
+  late final WorkoutController controller = Get.isRegistered<WorkoutController>()
+      ? Get.find<WorkoutController>()
+      : Get.put(WorkoutController());
   final _uuid = const Uuid();
 
   late final TextEditingController nameController;
-  late final TextEditingController descriptionController;
-  late String selectedSplit;
+  late final TextEditingController durationController;
+  late final TextEditingController notesController;
+  late String programId;
+  late bool setAsActive;
   late List<RoutineDay> days;
   int currentDayIndex = 0;
+  bool isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    controller = Get.isRegistered<WorkoutController>()
-        ? Get.find<WorkoutController>()
-        : Get.put(WorkoutController());
-    unitController = Get.isRegistered<UnitController>()
-        ? Get.find<UnitController>()
-        : Get.put(UnitController(), permanent: true);
-
-    _unitWorker = ever(unitController.currentUnit, (_) {
-      if (mounted) setState(() {});
-    });
-
     final r = widget.initialRoutine;
-    nameController = TextEditingController(text: r?.name ?? 'My Workout Plan');
-    descriptionController = TextEditingController(text: r?.description ?? '');
-
-    const validSplits = ['Push/Pull/Legs', 'Upper/Lower', 'Full Body', 'Bro Split', 'Custom'];
-    final candidateSplit = r?.splitType ?? 'Push/Pull/Legs';
-    selectedSplit = validSplits.contains(candidateSplit) ? candidateSplit : 'Push/Pull/Legs';
+    programId = r?.id ?? _uuid.v4();
+    nameController = TextEditingController(text: r?.name ?? '');
+    durationController = TextEditingController(text: '${r?.durationWeeks ?? 12}');
+    notesController = TextEditingController(text: r?.description ?? '');
+    setAsActive = r?.isActive ?? controller.routines.isEmpty;
 
     if (r != null && r.days.isNotEmpty) {
-      days = r.days.map((d) {
-        return d.copyWith(
-          exercises: d.exercises.map((e) {
-            return e.copyWith(
-              id: (e.id.isNotEmpty && e.id != 'null') ? e.id : _uuid.v4(),
-            );
-          }).toList(),
-        );
-      }).toList();
+      days = r.days.map((d) => d.copyWith(exercises: List<RoutineDayExercise>.from(d.exercises))).toList();
     } else {
-      // Default Push/Pull/Legs starter
-      days = _generateDefaultDays(selectedSplit);
-    }
-  }
-
-  List<RoutineDay> _generateDefaultDays(String split) {
-    if (split == 'Push/Pull/Legs') {
-      return [
+      days = [
         RoutineDay(
           id: _uuid.v4(),
-          routineId: 'temp',
-          dayName: 'Push Day',
+          routineId: programId,
+          weekday: 'Saturday',
+          dayName: 'Chest & Triceps',
+          dayTitle: 'Chest & Triceps',
           orderIndex: 0,
           exercises: [],
         ),
         RoutineDay(
           id: _uuid.v4(),
-          routineId: 'temp',
-          dayName: 'Pull Day',
+          routineId: programId,
+          weekday: 'Monday',
+          dayName: 'Back & Biceps',
+          dayTitle: 'Back & Biceps',
           orderIndex: 1,
-          exercises: [],
-        ),
-        RoutineDay(
-          id: _uuid.v4(),
-          routineId: 'temp',
-          dayName: 'Leg Day',
-          orderIndex: 2,
-          exercises: [],
-        ),
-      ];
-    } else if (split == 'Upper/Lower') {
-      return [
-        RoutineDay(
-          id: _uuid.v4(),
-          routineId: 'temp',
-          dayName: 'Upper Body',
-          orderIndex: 0,
-          exercises: [],
-        ),
-        RoutineDay(
-          id: _uuid.v4(),
-          routineId: 'temp',
-          dayName: 'Lower Body',
-          orderIndex: 1,
-          exercises: [],
-        ),
-      ];
-    } else {
-      return [
-        RoutineDay(
-          id: _uuid.v4(),
-          routineId: 'temp',
-          dayName: 'Day 1',
-          orderIndex: 0,
           exercises: [],
         ),
       ];
@@ -126,31 +71,38 @@ class _PlanBuilderViewState extends State<PlanBuilderView> {
 
   @override
   void dispose() {
-    _unitWorker?.dispose();
     nameController.dispose();
-    descriptionController.dispose();
+    durationController.dispose();
+    notesController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final activeDay = days.isNotEmpty ? days[currentDayIndex.clamp(0, days.length - 1)] : null;
+    final hPadding = Responsive.horizontalPadding(context);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      resizeToAvoidBottomInset: true,
       appBar: AppBar(
-        title: Text(widget.initialRoutine == null ? 'Create Workout Plan' : 'Edit Workout Plan'),
+        title: Text(
+          widget.initialRoutine == null ? 'New Workout Program' : 'Edit Program',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         backgroundColor: AppColors.panel,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
-          onPressed: () => Get.back(),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Get.back();
+            } else {
+              Get.offAllNamed(AppRoutes.dashboard);
+            }
+          },
         ),
         actions: [
-          const Center(child: UnitSelectorPill()),
-          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: TextButton(
@@ -160,271 +112,244 @@ class _PlanBuilderViewState extends State<PlanBuilderView> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
-              onPressed: _savePlan,
-              child: const Text('SAVE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.5)),
+              onPressed: isSaving ? null : _saveProgram,
+              child: const Text('SAVE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5)),
             ),
           ),
         ],
       ),
       body: SafeArea(
         child: ResponsiveCenter(
-          maxWidth: 950,
-          child: CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              // Plan Meta Header (Name & Split type)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  child: GlassCard(
-                    padding: const EdgeInsets.all(16),
-                    borderColor: AppColors.borderLight,
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: nameController,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                          decoration: const InputDecoration(
-                            labelText: 'Plan Name',
-                            hintText: 'e.g. 4-Day Strength & Hypertrophy',
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
-                          initialValue: selectedSplit,
-                          dropdownColor: AppColors.cardSolid,
-                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
-                          decoration: const InputDecoration(
-                            labelText: 'Split Style',
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                          items: const [
-                            DropdownMenuItem(value: 'Push/Pull/Legs', child: Text('Push / Pull / Legs (PPL)')),
-                            DropdownMenuItem(value: 'Upper/Lower', child: Text('Upper / Lower')),
-                            DropdownMenuItem(value: 'Full Body', child: Text('Full Body')),
-                            DropdownMenuItem(value: 'Bro Split', child: Text('Bro Split (One muscle/day)')),
-                            DropdownMenuItem(value: 'Custom', child: Text('Custom Workout Split')),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() {
-                                selectedSplit = val;
-                              });
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: descriptionController,
-                          style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
-                          maxLines: 2,
-                          decoration: const InputDecoration(
-                            labelText: 'Plan Notes / Instructions',
-                            hintText: 'e.g. Focus on muscle growth. Keep two reps in reserve on working sets.',
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+          maxWidth: 880,
+          child: ListView(
+            padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: 14),
+            children: [
+              // 1. Program Notebook Header Card
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.cardSolid,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
                 ),
-              ),
-
-              // Training Days Horizontal Tabs Bar
-              SliverToBoxAdapter(
-                child: Container(
-                  height: 50,
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    children: [
-                      ...days.asMap().entries.map((entry) {
-                        final idx = entry.key;
-                        final day = entry.value;
-                        final isSelected = currentDayIndex == idx;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                currentDayIndex = idx;
-                              });
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: isSelected ? AppColors.accent : AppColors.cardSolid,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.accent : AppColors.border,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    day.dayName,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                      color: isSelected ? const Color(0xFF0C0D12) : AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  if (isSelected && days.length > 1) ...[
-                                    const SizedBox(width: 6),
-                                    GestureDetector(
-                                      onTap: () => _confirmDeleteDay(idx),
-                                      child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF0C0D12)),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
-                      // Add Day button
-                      ActionChip(
-                        backgroundColor: AppColors.cardSolid,
-                        side: const BorderSide(color: AppColors.borderFocus),
-                        avatar: const Icon(Icons.add, size: 16, color: AppColors.accent),
-                        label: const Text('Add Day', style: TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
-                        onPressed: _showAddDayDialog,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: 8)),
-
-              // Active Day Notes Banner
-              if (activeDay != null)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                    child: GestureDetector(
-                      onTap: () => _editDayNotes(activeDay),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppColors.cardSolidLight,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.5)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.sticky_note_2_outlined, size: 16, color: AppColors.cyan),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                (activeDay.notes != null && activeDay.notes!.isNotEmpty)
-                                    ? '${activeDay.dayName} Notes: "${activeDay.notes}"'
-                                    : 'Add notes for ${activeDay.dayName} (e.g. Warm up rules, tempo...)',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: (activeDay.notes != null && activeDay.notes!.isNotEmpty)
-                                      ? AppColors.textSecondary
-                                      : AppColors.textMuted,
-                                  fontStyle: (activeDay.notes != null && activeDay.notes!.isNotEmpty)
-                                      ? FontStyle.normal
-                                      : FontStyle.italic,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const Icon(Icons.edit_outlined, size: 14, color: AppColors.textMuted),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-              // Active Day Exercises List Header
-              if (activeDay != null)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            '${activeDay.exercises.length} Planned Exercises',
-                            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis,
+                          flex: 3,
+                          child: TextField(
+                            controller: nameController,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                            decoration: InputDecoration(
+                              labelText: 'Program Name',
+                              hintText: 'e.g. Powerlifting',
+                              filled: true,
+                              fillColor: AppColors.cardSolidLight,
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
                           ),
                         ),
-                        TextButton.icon(
-                          onPressed: () => _openDynamicExerciseBuilder(activeDay),
-                          icon: const Icon(Icons.add_circle_outline_rounded, size: 16, color: AppColors.cyan),
-                          label: const Text('Add Exercise', style: TextStyle(color: AppColors.cyan, fontSize: 13, fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: durationController,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.cyan),
+                            decoration: InputDecoration(
+                              labelText: 'Duration (Weeks)',
+                              hintText: '12',
+                              filled: true,
+                              fillColor: AppColors.cardSolidLight,
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ),
-
-              // Exercises List
-              if (activeDay == null || activeDay.exercises.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.playlist_add_rounded, size: 54, color: AppColors.textMuted),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'No exercises added for this day yet',
-                            style: TextStyle(color: AppColors.textSecondary, fontSize: 15, fontWeight: FontWeight.bold),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Tap "+ Add Exercise" to type exercise name and generate sets.',
-                            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.cyan,
-                              foregroundColor: Colors.black,
-                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onPressed: () => _openDynamicExerciseBuilder(activeDay!),
-                            icon: const Icon(Icons.add_rounded, size: 18),
-                            label: const Text('Add Exercise', style: TextStyle(fontWeight: FontWeight.bold)),
-                          ),
-                        ],
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: notesController,
+                      style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        labelText: 'Program Notes (Optional)',
+                        hintText: 'e.g. Focus on progressive overload on main compound lifts',
+                        filled: true,
+                        fillColor: AppColors.cardSolidLight,
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                     ),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, exIdx) {
-                        final ex = activeDay.exercises[exIdx];
-                        final cardKey = 'card_${activeDay.id}_${exIdx}_${ex.id}';
-                        return _buildPlannedExerciseCard(activeDay, ex, exIdx, ValueKey(cardKey));
-                      },
-                      childCount: activeDay.exercises.length,
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Set as Active Program',
+                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Training tab automatically loads exercises from your Active Program',
+                                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Switch.adaptive(
+                          value: setAsActive,
+                          activeTrackColor: AppColors.emerald.withValues(alpha: 0.45),
+                          activeThumbColor: AppColors.emerald,
+                          onChanged: (val) => setState(() => setAsActive = val),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 16),
+
+              // 2. Training Days Tabs + Add Day
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'TRAINING DAYS',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppColors.textMuted, letterSpacing: 1.0),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _showDayDialog(),
+                    icon: const Icon(Icons.add_rounded, size: 17, color: AppColors.accent),
+                    label: const Text('Add Day', style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.bold, fontSize: 12.5)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 44,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: days.length,
+                  itemBuilder: (context, idx) {
+                    final d = days[idx];
+                    final isSel = idx == currentDayIndex;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () => setState(() => currentDayIndex = idx),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: isSel ? AppColors.accent : AppColors.cardSolid,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: isSel ? AppColors.accent : AppColors.border),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                d.dayName,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                                  color: isSel ? const Color(0xFF0C0D12) : AppColors.textSecondary,
+                                ),
+                              ),
+                              if (isSel) ...[
+                                const SizedBox(width: 6),
+                                GestureDetector(
+                                  onTap: () => _showDayDialog(existing: d, index: idx),
+                                  child: const Icon(Icons.edit, size: 13, color: Color(0xFF0C0D12)),
+                                ),
+                                if (days.length > 1) ...[
+                                  const SizedBox(width: 6),
+                                  GestureDetector(
+                                    onTap: () => _deleteDay(idx),
+                                    child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF0C0D12)),
+                                  ),
+                                ],
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // 3. Selected Training Day Exercises Notebook Section
+              if (activeDay != null) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${activeDay.dayName} (${activeDay.exercises.length} exercises)',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.cyan,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () => _showExerciseDialog(activeDay),
+                      icon: const Icon(Icons.add_rounded, size: 17),
+                      label: const Text('Add Exercise', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (activeDay.exercises.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardSolid,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      children: [
+                        const Icon(Icons.edit_note_rounded, size: 36, color: AppColors.textMuted),
+                        const SizedBox(height: 8),
+                        Text(
+                          'No exercises listed for ${activeDay.dayName}',
+                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Tap "Add Exercise" to enter name, equipment type, sets, and reps.',
+                          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ...activeDay.exercises.asMap().entries.map((entry) {
+                    final exIdx = entry.key;
+                    final ex = entry.value;
+                    return _buildNotebookExerciseRow(activeDay, ex, exIdx);
+                  }),
+              ],
+              const SizedBox(height: 80),
             ],
           ),
         ),
@@ -432,586 +357,457 @@ class _PlanBuilderViewState extends State<PlanBuilderView> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: ResponsiveCenter(
-          maxWidth: 950,
+          maxWidth: 880,
+          heightFactor: 1.0,
           child: Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppColors.cardSolid,
               border: Border(top: BorderSide(color: AppColors.borderLight.withValues(alpha: 0.4))),
             ),
             child: CustomButton(
-              text: 'SAVE WORKOUT PLAN',
+              text: isSaving ? 'SAVING PROGRAM...' : 'SAVE WORKOUT PROGRAM',
               icon: Icons.check_circle_outline_rounded,
-              onPressed: _savePlan,
+              onPressed: isSaving ? () {} : _saveProgram,
               height: 48,
             ),
           ),
         ),
       ),
     );
-}
+  }
 
-  Widget _buildPlannedExerciseCard(RoutineDay day, RoutineDayExercise ex, int exIdx, Key key) {
-    final setsList = ex.plannedSets.isNotEmpty
-        ? ex.plannedSets
-        : List.generate(
-            ex.targetSets,
-            (i) => PlannedSetData(
-              setNumber: i + 1,
-              targetWeight: ex.targetWeight,
-              targetReps: ex.targetReps,
-            ),
-          );
-
+  Widget _buildNotebookExerciseRow(RoutineDay day, RoutineDayExercise ex, int exIdx) {
     return Container(
-      key: key,
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.cardSolidLight,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.6)),
+        color: AppColors.cardSolid,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderLight),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          ListTile(
-            contentPadding: const EdgeInsets.only(left: 14, right: 8, top: 4),
-            leading: Container(
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.cardSolid,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.cyan.withValues(alpha: 0.5)),
-              ),
-              child: Text(
-                '${exIdx + 1}',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.cyan),
-              ),
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.cardSolidLight,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.accent.withValues(alpha: 0.5)),
             ),
-            title: Text(
-              ex.exerciseName,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-              overflow: TextOverflow.ellipsis,
+            child: Text(
+              '${exIdx + 1}',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.accent),
             ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(ex.targetMuscle, style: const TextStyle(fontSize: 11, color: AppColors.accentLight, fontWeight: FontWeight.w600)),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.cardSolid,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text('${setsList.length} Sets', style: const TextStyle(fontSize: 11, color: AppColors.cyan, fontWeight: FontWeight.w600)),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.cardSolid,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text('${ex.restSeconds}s Rest', style: const TextStyle(fontSize: 11, color: AppColors.amber, fontWeight: FontWeight.w600)),
-                  ),
-                ],
-              ),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Inline Set Count Stepper
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardSolid,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.borderLight),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      GestureDetector(
-                        onTap: setsList.length > 1
-                            ? () => _updateExerciseSetCountInPlan(day, exIdx, setsList.length - 1)
-                            : null,
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: setsList.length > 1 ? AppColors.cardSolidLight : AppColors.cardSolidLight.withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Icon(Icons.remove, size: 12, color: setsList.length > 1 ? AppColors.textPrimary : AppColors.textMuted),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text(
-                          '${setsList.length}S',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.cyan),
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: setsList.length < 30
-                            ? () => _updateExerciseSetCountInPlan(day, exIdx, setsList.length + 1)
-                            : null,
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: AppColors.cardSolidLight,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: const Icon(Icons.add, size: 12, color: AppColors.cyan),
-                        ),
-                      ),
-                    ],
-                  ),
+                Text(
+                  ex.exerciseName,
+                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(width: 2),
-                IconButton(
-                  icon: const Icon(Icons.edit_note_rounded, color: AppColors.cyan, size: 20),
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
-                  onPressed: () => _openDynamicExerciseBuilder(day, existingEx: ex, exIdx: exIdx),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _badge('${ex.targetSets} Sets × ${ex.targetReps} Reps', AppColors.cyan),
+                    _badge(ex.equipmentType, AppColors.amber),
+                    _badge(ex.targetMuscle, AppColors.textSecondary),
+                  ],
                 ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, color: AppColors.coral, size: 18),
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(),
-                  onPressed: () {
-                    setState(() {
-                      day.exercises.removeAt(exIdx);
-                    });
-                  },
-                ),
-                if (day.exercises.length > 1) ...[
-                  IconButton(
-                    icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                    color: exIdx > 0 ? AppColors.textSecondary : AppColors.textMuted.withValues(alpha: 0.25),
-                    onPressed: exIdx > 0 ? () => _moveExercise(day, exIdx, -1) : null,
-                    tooltip: 'Move Up',
-                    constraints: const BoxConstraints(),
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-                    color: exIdx < day.exercises.length - 1 ? AppColors.textSecondary : AppColors.textMuted.withValues(alpha: 0.25),
-                    onPressed: exIdx < day.exercises.length - 1 ? () => _moveExercise(day, exIdx, 1) : null,
-                    tooltip: 'Move Down',
-                    constraints: const BoxConstraints(),
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                  ),
-                ],
               ],
             ),
-            onTap: () => _openDynamicExerciseBuilder(day, existingEx: ex, exIdx: exIdx),
           ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Edit Exercise',
+                icon: const Icon(Icons.edit_outlined, color: AppColors.cyan, size: 19),
+                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(6),
+                onPressed: () => _showExerciseDialog(day, existing: ex, exIdx: exIdx),
+              ),
+              IconButton(
+                tooltip: 'Delete Exercise',
+                icon: const Icon(Icons.delete_outline_rounded, color: AppColors.coral, size: 19),
+                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(6),
+                onPressed: () {
+                  setState(() {
+                    day.exercises.removeAt(exIdx);
+                  });
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
-          // Exercise Notes Pill
-          if (ex.notes != null && ex.notes!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(left: 14, right: 14, bottom: 8),
-              child: Row(
+  Widget _badge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.cardSolidLight,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+    );
+  }
+
+  void _showDayDialog({RoutineDay? existing, int? index}) {
+    String selectedWeekday = existing?.weekday ?? 'Saturday';
+    if (!kProgramWeekdays.contains(selectedWeekday)) selectedWeekday = 'Flexible';
+    final titleCtrl = TextEditingController(text: existing?.dayTitle ?? '');
+
+    Get.dialog(
+      StatefulBuilder(
+        builder: (context, setDlg) {
+          return AlertDialog(
+            backgroundColor: AppColors.cardSolid,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(
+              existing == null ? 'Add Training Day' : 'Edit Training Day',
+              style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w800, fontSize: 17),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.info_outline_rounded, size: 13, color: AppColors.cyan),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      ex.notes!,
-                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontStyle: FontStyle.italic),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedWeekday,
+                    dropdownColor: AppColors.cardSolid,
+                    style: const TextStyle(color: AppColors.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'Weekday',
+                      filled: true,
+                      fillColor: AppColors.cardSolidLight,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    items: kProgramWeekdays
+                        .map((w) => DropdownMenuItem(value: w, child: Text(w)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setDlg(() => selectedWeekday = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: titleCtrl,
+                    autofocus: true,
+                    style: const TextStyle(color: AppColors.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'Session Focus / Title',
+                      hintText: 'e.g. Chest & Triceps',
+                      filled: true,
+                      fillColor: AppColors.cardSolidLight,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                 ],
               ),
             ),
-
-          // Generated sets preview boxes
-          Padding(
-            padding: const EdgeInsets.only(left: 14, right: 14, bottom: 12),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: setsList.map((s) {
-                final wStr = s.targetWeight > 0
-                    ? unitController.formatWeight(s.targetWeight)
-                    : 'BW';
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardSolid,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.borderLight.withValues(alpha: 0.5)),
-                  ),
-                  child: Text(
-                    'Set ${s.setNumber}: $wStr × ${s.targetReps}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _updateExerciseSetCountInPlan(RoutineDay day, int exIdx, int newCount) {
-    if (exIdx >= day.exercises.length || newCount < 1 || newCount > 30) return;
-    final ex = day.exercises[exIdx];
-    final currentSets = List<PlannedSetData>.from(
-      ex.plannedSets.isNotEmpty
-          ? ex.plannedSets
-          : List.generate(
-              ex.targetSets,
-              (i) => PlannedSetData(
-                setNumber: i + 1,
-                targetWeight: ex.targetWeight,
-                targetReps: ex.targetReps,
+            actions: [
+              TextButton(
+                onPressed: () => Get.back(),
+                child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
               ),
-            ),
-    );
-
-    if (newCount == currentSets.length) return;
-
-    if (newCount > currentSets.length) {
-      final lastSet = currentSets.isNotEmpty ? currentSets.last : null;
-      final defaultWeight = lastSet?.targetWeight ?? ex.targetWeight;
-      final defaultReps = (lastSet != null && lastSet.targetReps > 0) ? lastSet.targetReps : ex.targetReps;
-
-      for (int i = currentSets.length; i < newCount; i++) {
-        currentSets.add(
-          PlannedSetData(
-            setNumber: i + 1,
-            targetWeight: defaultWeight,
-            targetReps: defaultReps,
-          ),
-        );
-      }
-    } else {
-      currentSets.removeRange(newCount, currentSets.length);
-    }
-
-    setState(() {
-      day.exercises[exIdx] = ex.copyWith(
-        targetSets: newCount,
-        plannedSets: currentSets,
-      );
-    });
-  }
-
-  void _moveExercise(RoutineDay day, int fromIndex, int delta) {
-    final toIndex = fromIndex + delta;
-    if (toIndex < 0 || toIndex >= day.exercises.length) return;
-    setState(() {
-      final item = day.exercises.removeAt(fromIndex);
-      day.exercises.insert(toIndex, item);
-    });
-  }
-
-  void _openDynamicExerciseBuilder(RoutineDay day, {RoutineDayExercise? existingEx, int? exIdx}) {
-    DynamicExerciseBuilderSheet.show(
-      context,
-      initialExercise: existingEx,
-      onSave: ({
-        required String name,
-        required String targetMuscle,
-        required int targetSets,
-        required int targetReps,
-        required int restSeconds,
-        required List<PlannedSetData> plannedSets,
-        String? notes,
-      }) async {
-        final exerciseObj = await controller.getOrCreateExercise(name, targetMuscle: targetMuscle);
-
-        if (exIdx != null && exIdx < day.exercises.length) {
-          setState(() {
-            day.exercises[exIdx] = day.exercises[exIdx].copyWith(
-              exerciseId: exerciseObj.id,
-              exerciseName: name,
-              targetMuscle: targetMuscle,
-              targetSets: targetSets,
-              targetReps: targetReps,
-              restSeconds: restSeconds,
-              targetWeight: plannedSets.isNotEmpty ? plannedSets.first.targetWeight : 0.0,
-              plannedSets: plannedSets,
-              notes: notes,
-            );
-          });
-        } else {
-          final newEntry = RoutineDayExercise(
-            id: _uuid.v4(),
-            routineDayId: day.id,
-            exerciseId: exerciseObj.id,
-            exerciseName: name,
-            targetMuscle: targetMuscle,
-            orderIndex: day.exercises.length,
-            targetSets: targetSets,
-            targetReps: targetReps,
-            targetRepMin: targetReps > 2 ? targetReps - 2 : targetReps,
-            targetRepMax: targetReps + 2,
-            targetWeight: plannedSets.isNotEmpty ? plannedSets.first.targetWeight : 0.0,
-            restSeconds: restSeconds,
-            notes: notes,
-            plannedSets: plannedSets,
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.accent, foregroundColor: Colors.black),
+                onPressed: () {
+                  final title = titleCtrl.text.trim().isNotEmpty ? titleCtrl.text.trim() : 'Workout Day';
+                  setState(() {
+                    if (existing != null && index != null) {
+                      days[index] = existing.copyWith(weekday: selectedWeekday, dayTitle: title, dayName: title);
+                    } else {
+                      days.add(
+                        RoutineDay(
+                          id: _uuid.v4(),
+                          routineId: programId,
+                          weekday: selectedWeekday,
+                          dayName: title,
+                          dayTitle: title,
+                          orderIndex: days.length,
+                          exercises: [],
+                        ),
+                      );
+                      currentDayIndex = days.length - 1;
+                    }
+                  });
+                  Get.back();
+                },
+                child: Text(existing == null ? 'Add Day' : 'Save Day', style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
           );
-          setState(() {
-            day.exercises.add(newEntry);
-          });
-        }
-      },
-    );
-  }
-
-  void _editDayNotes(RoutineDay day) {
-    final notesCtrl = TextEditingController(text: day.notes ?? '');
-    Get.dialog(
-      Dialog(
-        backgroundColor: AppColors.cardSolid,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${day.dayName} Notes',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: notesCtrl,
-                autofocus: true,
-                maxLines: 3,
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
-                decoration: InputDecoration(
-                  labelText: 'Day Notes / Rules',
-                  hintText: 'e.g. Warm up properly before bench press. Avoid increasing weight too quickly.',
-                  filled: true,
-                  fillColor: AppColors.cardSolidLight,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Get.back(),
-                    child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: Colors.black),
-                    onPressed: () {
-                      final n = notesCtrl.text.trim();
-                      setState(() {
-                        final idx = days.indexWhere((d) => d.id == day.id);
-                        if (idx >= 0) {
-                          days[idx] = days[idx].copyWith(notes: n.isNotEmpty ? n : null);
-                        }
-                      });
-                      Get.back();
-                    },
-                    child: const Text('Save Notes', style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        },
       ),
     );
   }
 
-  void _showAddDayDialog() {
-    final dayCtrl = TextEditingController(text: 'Day ${days.length + 1}');
-    final notesCtrl = TextEditingController();
-    Get.dialog(
-      Dialog(
-        backgroundColor: AppColors.cardSolid,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Add Training Day', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-              const SizedBox(height: 14),
-              TextField(
-                controller: dayCtrl,
-                autofocus: true,
-                style: const TextStyle(color: AppColors.textPrimary),
-                decoration: InputDecoration(
-                  labelText: 'Day Title',
-                  hintText: 'e.g. Chest & Triceps, Leg Day, Shoulder Focus',
-                  filled: true,
-                  fillColor: AppColors.cardSolidLight,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: notesCtrl,
-                maxLines: 2,
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
-                decoration: InputDecoration(
-                  labelText: 'Day Notes (optional)',
-                  hintText: 'e.g. Warm up shoulders before pressing',
-                  filled: true,
-                  fillColor: AppColors.cardSolidLight,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Get.back(),
-                    child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.accent),
-                    onPressed: () {
-                      final name = dayCtrl.text.trim();
-                      final dNotes = notesCtrl.text.trim();
-                      if (name.isNotEmpty) {
-                        setState(() {
-                          days.add(
-                            RoutineDay(
-                              id: _uuid.v4(),
-                              routineId: widget.initialRoutine?.id ?? 'temp',
-                              dayName: name,
-                              orderIndex: days.length,
-                              notes: dNotes.isNotEmpty ? dNotes : null,
-                              exercises: [],
-                            ),
-                          );
-                          currentDayIndex = days.length - 1;
-                        });
-                        Get.back();
-                      }
-                    },
-                    child: const Text('Add Day'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _confirmDeleteDay(int index) {
+  void _deleteDay(int idx) {
     if (days.length <= 1) return;
+    setState(() {
+      days.removeAt(idx);
+      if (currentDayIndex >= days.length) {
+        currentDayIndex = days.length - 1;
+      }
+    });
+  }
+
+  void _showExerciseDialog(RoutineDay day, {RoutineDayExercise? existing, int? exIdx}) {
+    final nameCtrl = TextEditingController(text: existing?.exerciseName ?? '');
+    final setsCtrl = TextEditingController(text: '${existing?.targetSets ?? 3}');
+    final repsCtrl = TextEditingController(text: '${existing?.targetReps ?? 10}');
+    String selectedEquip = existing?.equipmentType ?? 'Barbell';
+    if (!kEquipmentTypes.contains(selectedEquip)) selectedEquip = 'Barbell';
+    String selectedMuscle = existing?.targetMuscle ?? 'Chest';
+    const muscles = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Core', 'Cardio', 'General'];
+    if (!muscles.contains(selectedMuscle)) selectedMuscle = 'General';
+
     Get.dialog(
-      AlertDialog(
-        backgroundColor: AppColors.cardSolid,
-        title: Text('Delete ${days[index].dayName}?', style: const TextStyle(color: AppColors.textPrimary)),
-        content: const Text('Are you sure you want to remove this day and all its planned exercises?', style: TextStyle(color: AppColors.textSecondary)),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.coral),
-            onPressed: () {
-              setState(() {
-                days.removeAt(index);
-                if (currentDayIndex >= days.length) {
-                  currentDayIndex = days.length - 1;
-                }
-              });
-              Get.back();
-            },
-            child: const Text('Delete'),
-          ),
-        ],
+      StatefulBuilder(
+        builder: (context, setDlg) {
+          return AlertDialog(
+            backgroundColor: AppColors.cardSolid,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(
+              existing == null ? 'Add Exercise' : 'Edit Exercise',
+              style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w800, fontSize: 17),
+            ),
+            content: SingleChildScrollView(
+              child: SizedBox(
+                width: 380,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: nameCtrl,
+                      autofocus: true,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                      decoration: InputDecoration(
+                        labelText: 'Exercise Name',
+                        hintText: 'e.g. Bench Press',
+                        filled: true,
+                        fillColor: AppColors.cardSolidLight,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onChanged: (val) {
+                        final lower = val.toLowerCase();
+                        String? detected;
+                        if (lower.contains('bench') || lower.contains('chest') || lower.contains('fly') || lower.contains('dip')) {
+                          detected = 'Chest';
+                        } else if (lower.contains('row') || lower.contains('pull') || lower.contains('lat') || lower.contains('deadlift')) {
+                          detected = 'Back';
+                        } else if (lower.contains('shoulder') || lower.contains('press') || lower.contains('lateral')) {
+                          detected = 'Shoulders';
+                        } else if (lower.contains('squat') || lower.contains('leg') || lower.contains('calf') || lower.contains('rdl')) {
+                          detected = 'Legs';
+                        } else if (lower.contains('curl') || lower.contains('bicep')) {
+                          detected = 'Biceps';
+                        } else if (lower.contains('tricep') || lower.contains('pushdown') || lower.contains('skull')) {
+                          detected = 'Triceps';
+                        }
+                        if (detected != null && detected != selectedMuscle) {
+                          setDlg(() => selectedMuscle = detected!);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: selectedEquip,
+                            dropdownColor: AppColors.cardSolid,
+                            style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+                            decoration: InputDecoration(
+                              labelText: 'Equipment',
+                              filled: true,
+                              fillColor: AppColors.cardSolidLight,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            items: kEquipmentTypes.map((eq) => DropdownMenuItem(value: eq, child: Text(eq))).toList(),
+                            onChanged: (val) {
+                              if (val != null) setDlg(() => selectedEquip = val);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: selectedMuscle,
+                            dropdownColor: AppColors.cardSolid,
+                            style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+                            decoration: InputDecoration(
+                              labelText: 'Muscle Group',
+                              filled: true,
+                              fillColor: AppColors.cardSolidLight,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            items: muscles.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                            onChanged: (val) {
+                              if (val != null) setDlg(() => selectedMuscle = val);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: setsCtrl,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
+                            decoration: InputDecoration(
+                              labelText: 'Target Sets',
+                              filled: true,
+                              fillColor: AppColors.cardSolidLight,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: repsCtrl,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
+                            decoration: InputDecoration(
+                              labelText: 'Target Reps',
+                              filled: true,
+                              fillColor: AppColors.cardSolidLight,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Get.back(),
+                child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.accent, foregroundColor: Colors.black),
+                onPressed: () {
+                  final name = nameCtrl.text.trim();
+                  if (name.isEmpty) {
+                    Get.snackbar('Required', 'Please enter an exercise name.', snackPosition: SnackPosition.BOTTOM);
+                    return;
+                  }
+                  final sets = (int.tryParse(setsCtrl.text.trim()) ?? 3).clamp(1, 30);
+                  final reps = (int.tryParse(repsCtrl.text.trim()) ?? 10).clamp(1, 100);
+
+                  setState(() {
+                    if (existing != null && exIdx != null) {
+                      day.exercises[exIdx] = existing.copyWith(
+                        exerciseName: name,
+                        equipmentType: selectedEquip,
+                        targetMuscle: selectedMuscle,
+                        targetSets: sets,
+                        targetReps: reps,
+                      );
+                    } else {
+                      day.exercises.add(
+                        RoutineDayExercise(
+                          id: _uuid.v4(),
+                          routineDayId: day.id,
+                          exerciseName: name,
+                          equipmentType: selectedEquip,
+                          targetMuscle: selectedMuscle,
+                          targetSets: sets,
+                          targetReps: reps,
+                          orderIndex: day.exercises.length,
+                        ),
+                      );
+                    }
+                  });
+                  Get.back();
+                },
+                child: Text(existing == null ? 'Add' : 'Save', style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Future<void> _savePlan() async {
+  Future<void> _saveProgram() async {
     final name = nameController.text.trim();
     if (name.isEmpty) {
       Get.snackbar(
-        'Plan Name Required',
-        'Please enter a title for your workout plan.',
+        'Program Name Required',
+        'Please enter a name for your workout program (e.g. Powerlifting).',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+        backgroundColor: Colors.redAccent.withValues(alpha: 0.9),
         colorText: Colors.white,
       );
       return;
     }
 
-    if (days.isEmpty) {
-      Get.snackbar(
-        'Training Days Required',
-        'Your workout plan must have at least one day.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
-    }
+    final durationWeeks = (int.tryParse(durationController.text.trim()) ?? 12).clamp(1, 104);
 
-    final routineId = widget.initialRoutine?.id ?? _uuid.v4();
-
-    // Re-link days with routineId
-    final finalDays = days.asMap().entries.map((entry) {
-      final dIdx = entry.key;
-      final d = entry.value;
-      final dayId = d.id;
-
-      final finalExercises = d.exercises.asMap().entries.map((exEntry) {
-        final eIdx = exEntry.key;
-        final e = exEntry.value;
-        return e.copyWith(
-          orderIndex: eIdx,
-        );
+    setState(() => isSaving = true);
+    try {
+      final indexedDays = days.asMap().entries.map((entry) {
+        final dIdx = entry.key;
+        final day = entry.value;
+        final indexedExercises = day.exercises.asMap().entries.map((eEntry) {
+          return eEntry.value.copyWith(orderIndex: eEntry.key);
+        }).toList();
+        return day.copyWith(orderIndex: dIdx, exercises: indexedExercises);
       }).toList();
 
-      return RoutineDay(
-        id: dayId,
-        routineId: routineId,
-        dayName: d.dayName,
-        orderIndex: dIdx,
-        notes: d.notes,
-        exercises: finalExercises,
+      final program = WorkoutRoutine(
+        id: programId,
+        userId: widget.initialRoutine?.userId ?? 'local-user-id',
+        name: name,
+        durationWeeks: durationWeeks,
+        splitType: '${indexedDays.length}-Day Program',
+        description: notesController.text.trim().isNotEmpty ? notesController.text.trim() : null,
+        isActive: setAsActive,
+        days: indexedDays,
+        createdAt: widget.initialRoutine?.createdAt ?? DateTime.now(),
+        updatedAt: DateTime.now(),
       );
-    }).toList();
 
-    final routine = WorkoutRoutine(
-      id: routineId,
-      userId: widget.initialRoutine?.userId ?? 'local-user-id',
-      name: name,
-      splitType: selectedSplit,
-      description: descriptionController.text.trim(),
-      isActive: widget.initialRoutine?.isActive ?? (controller.routines.isEmpty),
-      days: finalDays,
-      createdAt: widget.initialRoutine?.createdAt ?? DateTime.now(),
-      updatedAt: DateTime.now(),
-    );
+      await controller.saveRoutine(program);
 
-    await controller.saveRoutine(routine);
-    Get.back(); // Return to Plan Management or Daily view
+      if (!mounted) return;
+      if (Navigator.of(context).canPop()) {
+        Get.back();
+      } else {
+        Get.offAllNamed(AppRoutes.dashboard);
+      }
+      Get.snackbar(
+        'Program Saved',
+        '"$name" (${durationWeeks}w) saved to your notebook.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.withValues(alpha: 0.85),
+        colorText: Colors.white,
+      );
+    } finally {
+      if (mounted) setState(() => isSaving = false);
+    }
   }
 }

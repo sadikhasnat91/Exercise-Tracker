@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -15,7 +14,6 @@ import '../controllers/workout_controller.dart';
 import '../../../data/models/workout_session_model.dart';
 import '../../../data/models/workout_routine_model.dart';
 import 'dynamic_exercise_builder_sheet.dart';
-import 'workout_summary_view.dart';
 
 class ActiveWorkoutView extends GetView<WorkoutController> {
   const ActiveWorkoutView({super.key});
@@ -917,7 +915,6 @@ class ActiveWorkoutView extends GetView<WorkoutController> {
             onPressed: () {
               Get.back();
               controller.finishWorkout();
-              Get.to(() => const WorkoutSummaryView());
             },
             child: const Text('Complete & Save', style: TextStyle(fontWeight: FontWeight.bold)),
           ),

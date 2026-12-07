@@ -24,8 +24,12 @@ class NutritionController extends GetxController {
     try {
       isLoading.value = true;
       selectedDate.value = date;
-      goal.value = await _supabase.getGoal();
-      currentLog.value = await _supabase.getNutritionLog(date);
+      final results = await Future.wait<dynamic>([
+        _supabase.getGoal(),
+        _supabase.getNutritionLog(date),
+      ]);
+      goal.value = results[0] as FitnessGoal?;
+      currentLog.value = results[1] as NutritionLog?;
     } catch (e) {
       debugPrint('Error loading nutrition: $e');
     } finally {

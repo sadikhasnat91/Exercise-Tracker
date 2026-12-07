@@ -24,8 +24,12 @@ class DashboardController extends GetxController {
 
   Future<void> loadDashboardData() async {
     try {
-      profile.value = await _supabase.getProfile();
-      goal.value = await _supabase.getGoal();
+      final results = await Future.wait<dynamic>([
+        _supabase.getProfile(),
+        _supabase.getGoal(),
+      ]);
+      profile.value = results[0] as UserProfile?;
+      goal.value = results[1] as FitnessGoal?;
       await fetchDailySummary();
     } catch (e) {
       debugPrint('Error loading dashboard data: $e');

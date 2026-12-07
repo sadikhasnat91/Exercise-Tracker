@@ -24,9 +24,14 @@ class ProfileController extends GetxController {
   Future<void> loadProfileAndGoals() async {
     try {
       isLoading.value = true;
-      profile.value = await _supabase.getProfile();
-      goal.value = await _supabase.getGoal();
-      weightLogs.value = await _supabase.getBodyWeightLogs();
+      final results = await Future.wait<dynamic>([
+        _supabase.getProfile(),
+        _supabase.getGoal(),
+        _supabase.getBodyWeightLogs(),
+      ]);
+      profile.value = results[0] as UserProfile?;
+      goal.value = results[1] as FitnessGoal?;
+      weightLogs.value = results[2] as List<BodyWeightLog>;
     } catch (e) {
       debugPrint('Error loading profile: $e');
     } finally {

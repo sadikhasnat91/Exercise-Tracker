@@ -93,6 +93,7 @@ class ResponsiveCenter extends StatelessWidget {
   final double maxWidth;
   final EdgeInsetsGeometry? padding;
   final AlignmentGeometry alignment;
+  final double? heightFactor;
 
   const ResponsiveCenter({
     super.key,
@@ -100,6 +101,7 @@ class ResponsiveCenter extends StatelessWidget {
     this.maxWidth = Responsive.kDefaultMaxContentWidth,
     this.padding,
     this.alignment = Alignment.topCenter,
+    this.heightFactor,
   });
 
   @override
@@ -112,6 +114,7 @@ class ResponsiveCenter extends StatelessWidget {
 
     return Align(
       alignment: alignment,
+      heightFactor: heightFactor,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: content,
