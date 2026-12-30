@@ -237,6 +237,7 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
                         ],
                       ),
                     ),
+                    const SizedBox(width: 6),
 
                     // Exercise Movement Type Pill
                     Flexible(
@@ -282,64 +283,38 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
                 child: _buildMuscleDetailBanner(_selectedMuscle!),
               ),
 
-            // 5. Bottom Interactive Legend
+            // 5. Bottom Interactive Legend (wraps cleanly on compact cards)
             Positioned(
-              bottom: 12,
-              left: 14,
-              right: 14,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              bottom: 10,
+              left: 12,
+              right: 12,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  Row(
-                    children: [
-                      _buildLegendPill('PRIMARY', widget.primaryColor, primaryList.isNotEmpty),
-                      const SizedBox(width: 8),
-                      _buildLegendPill('SECONDARY', widget.secondaryColor, secondaryList.isNotEmpty),
-                    ],
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildLegendPill('PRIMARY', widget.primaryColor, primaryList.isNotEmpty),
+                        const SizedBox(width: 6),
+                        _buildLegendPill('SECONDARY', widget.secondaryColor, secondaryList.isNotEmpty),
+                      ],
+                    ),
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Zoom Controls
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.borderLight),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            GestureDetector(
-                              onTap: () => _setZoom(_currentScale - 0.4),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 4),
-                                child: Icon(Icons.zoom_out_rounded, size: 13, color: AppColors.textSecondary),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () => _setZoom(1.0),
-                              child: Text(
-                                '${_currentScale.toStringAsFixed(1)}x',
-                                style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.textMuted),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () => _setZoom(_currentScale + 0.4),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 4),
-                                child: Icon(Icons.zoom_in_rounded, size: 13, color: AppColors.textSecondary),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      GestureDetector(
-                        onTap: _toggleOrientation,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Zoom Controls
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.65),
                             borderRadius: BorderRadius.circular(6),
@@ -347,18 +322,56 @@ class _ThreeDMuscleAnatomyViewerState extends State<ThreeDMuscleAnatomyViewer>
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              Icon(Icons.sync_rounded, size: 12, color: AppColors.textSecondary),
-                              SizedBox(width: 4),
-                              Text(
-                                '3D FLIP',
-                                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.textSecondary, letterSpacing: 0.8),
+                            children: [
+                              GestureDetector(
+                                onTap: () => _setZoom(_currentScale - 0.4),
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 4),
+                                  child: Icon(Icons.zoom_out_rounded, size: 13, color: AppColors.textSecondary),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => _setZoom(1.0),
+                                child: Text(
+                                  '${_currentScale.toStringAsFixed(1)}x',
+                                  style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => _setZoom(_currentScale + 0.4),
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 4),
+                                  child: Icon(Icons.zoom_in_rounded, size: 13, color: AppColors.textSecondary),
+                                ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          onTap: _toggleOrientation,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.65),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: AppColors.borderLight),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.sync_rounded, size: 12, color: AppColors.textSecondary),
+                                SizedBox(width: 4),
+                                Text(
+                                  '3D FLIP',
+                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.textSecondary, letterSpacing: 0.8),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

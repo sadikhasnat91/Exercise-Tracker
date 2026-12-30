@@ -230,5 +230,21 @@ void main() {
     await tester.tap(find.text('Monthly'));
     await tester.pump(const Duration(milliseconds: 200));
   });
+
+  testWidgets('No pixel overflow on ProgressView Weekly 3D Muscle Heatmap at 1280px desktop', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const GetMaterialApp(
+        home: ProgressView(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Weekly'));
+    await tester.pump(const Duration(milliseconds: 250));
+  });
 }
 
