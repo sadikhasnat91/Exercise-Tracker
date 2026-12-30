@@ -62,15 +62,15 @@ class SupabaseService {
   }
 
   String? get currentUserId {
-    if (isConnected) {
-      return _client?.auth.currentUser?.id;
+    if (isConnected && _client?.auth.currentUser != null) {
+      return _client!.auth.currentUser!.id;
     }
-    return 'local-user-id';
+    return _local.getCachedUserIdSync() ?? 'local-user-id';
   }
 
   bool get isLoggedInSync {
-    if (isConnected) {
-      return _client?.auth.currentSession != null;
+    if (isConnected && _client?.auth.currentSession != null) {
+      return true;
     }
     return _local.getLoggedInSync();
   }
@@ -123,6 +123,18 @@ class SupabaseService {
     _isInitialized = true;
   }
 
+  bool _isNetworkReachabilityError(Object e) {
+    if (e is AuthException) return false;
+    final msg = e.toString().toLowerCase();
+    return msg.contains('failed to fetch') ||
+        msg.contains('socketexception') ||
+        msg.contains('failed host lookup') ||
+        msg.contains('clientexception') ||
+        msg.contains('connection refused') ||
+        msg.contains('network is unreachable') ||
+        msg.contains('timeout');
+  }
+
   // ==========================================
   // AUTHENTICATION
   // ==========================================
@@ -157,7 +169,10 @@ class SupabaseService {
         }
       } catch (e) {
         debugPrint('Supabase signUp error: $e');
-        rethrow;
+        if (!_isNetworkReachabilityError(e)) {
+          rethrow;
+        }
+        debugPrint('Supabase unreachable during signUp, falling back to local offline auth.');
       }
     }
 
@@ -177,7 +192,7 @@ class SupabaseService {
     await prefs.remove('local_auth_password');
     await prefs.setString('local_user_profile_$localUid', jsonEncode(profile.toJson()));
     await prefs.setString('local_user_profile', jsonEncode(profile.toJson()));
-    await prefs.setBool('is_logged_in', true);
+    await _local.setLoggedIn(true, userId: localUid);
     return profile;
   }
 
@@ -200,7 +215,10 @@ class SupabaseService {
         }
       } catch (e) {
         debugPrint('Supabase signIn error: $e');
-        rethrow;
+        if (!_isNetworkReachabilityError(e)) {
+          rethrow;
+        }
+        debugPrint('Supabase unreachable during signIn, falling back to local offline auth.');
       }
     }
 
@@ -227,7 +245,8 @@ class SupabaseService {
       await prefs.remove('local_auth_password');
     }
 
-    await prefs.setBool('is_logged_in', true);
+    final localUid = _local.getCachedUserIdSync() ?? 'local-user-id';
+    await _local.setLoggedIn(true, userId: localUid);
     final prof = await getProfile();
     if (prof != null && prof.email != normalizedEmail) {
       final updated = prof.copyWith(email: normalizedEmail);
@@ -263,11 +282,10 @@ class SupabaseService {
   }
 
   Future<bool> isLoggedIn() async {
-    if (isConnected) {
-      return client.auth.currentUser != null;
+    if (isConnected && client.auth.currentUser != null) {
+      return true;
     }
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool('is_logged_in') ?? false;
+    return await _local.getLoggedIn();
   }
 
   // ==========================================

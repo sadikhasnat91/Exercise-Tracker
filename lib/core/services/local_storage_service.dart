@@ -99,6 +99,10 @@ class LocalStorageService {
     return p.getString('cached_user_id');
   }
 
+  String? getCachedUserIdSync() {
+    return _prefs?.getString('cached_user_id');
+  }
+
   Future<void> clearUserSessionCache() async {
     final p = await prefs;
     await p.setBool('is_logged_in', false);
